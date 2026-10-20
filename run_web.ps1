@@ -17,7 +17,7 @@ $backendJob = Start-Process -FilePath "python" -ArgumentList "$scriptDir\api_ser
 Write-Host "[2/3] Starting Next.js Web Frontend (Port 3000)..." -ForegroundColor Green
 Set-Location -Path "$scriptDir\frontend"
 
-Start-Sleep -Seconds 3
+Start-Sleep -Seconds 6
 Start-Process "http://localhost:3000"
 
-npm run dev
+npm.cmd run dev

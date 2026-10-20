@@ -19,7 +19,7 @@ echo [2/3] Starting Next.js Web Frontend (Port 3000)...
 cd /d "%~dp0frontend"
 
 echo [3/3] Opening Browser...
-timeout /t 3 /nobreak >nul
+timeout /t 6 /nobreak >nul
 start http://localhost:3000
 
 call npm run dev

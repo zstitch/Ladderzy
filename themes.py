@@ -20,7 +20,7 @@ THEMED_WORDS = {
     
     'food': [
         'bake', 'bean', 'beef', 'beet', 'bite', 'bran', 'brie', 'cake',
-        'chard', 'chew', 'chip', 'chop', 'clam', 'crab', 'curd', 'date',
+        'corn', 'chew', 'chip', 'chop', 'clam', 'crab', 'curd', 'date',
         'deli', 'diet', 'dine', 'dish', 'duck', 'eats', 'fare', 'fish',
         'flan', 'food', 'fowl', 'game', 'grub', 'hash', 'herb', 'kale',
         'lamb', 'lard', 'leek', 'lime', 'loaf', 'meal', 'meat', 'menu',
@@ -92,9 +92,9 @@ THEMED_WORDS = {
     
     'nature': [
         'bark', 'beam', 'bear', 'bird', 'blow', 'blue', 'bush', 'cave',
-        'clay', 'coal', 'cove', 'dawn', 'deer', 'dew', 'dirt', 'dove',
+        'clay', 'coal', 'cove', 'dawn', 'deer', 'dusk', 'dirt', 'dove',
         'duck', 'dune', 'dust', 'fern', 'fire', 'fish', 'flow', 'foam',
-        'fog', 'frog', 'gale', 'glen', 'glow', 'gold', 'gray', 'gulf',
+        'fall', 'frog', 'gale', 'glen', 'glow', 'gold', 'gray', 'gulf',
         'hail', 'hawk', 'heat', 'herb', 'hill', 'iris', 'isle', 'lake',
         'lamb', 'land', 'lava', 'lawn', 'leaf', 'lily', 'lime', 'lion',
         'mist', 'moon', 'moss', 'moth', 'peak', 'pine', 'pond', 'pool',

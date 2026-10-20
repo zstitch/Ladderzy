@@ -17,30 +17,53 @@ A Python-based word puzzle game where players transform a starting word into a t
 ## 📋 Requirements
 
 - Python 3.7 or higher
-- No external dependencies required!
+- Python 3.7+
+- Node.js 18+ (for Web UI)
 
-## 🚀 Installation
+## 🚀 How to Run the Project
 
-1. Clone or download this project:
+### Option 1: Modern Full-Stack Web Application (Recommended 🌐)
+
+Features a **2-Stage Game Experience**:
+1. **Lobby & Mission Picker**: Select from Endless Random puzzles, 15 Classic levels, or Custom sandbox with interactive difficulty pills and theme filters.
+2. **Focused Game Arena**: Distraction-free word ladder stage with instant move validation, step-by-step BFS hints, virtual keyboard, and audio feedback.
+
+**Quick Launch (One-Click / Terminal):**
 ```bash
-cd Word_Ladder_Project
+# Windows Batch Script (Starts FastAPI backend + Next.js frontend)
+.\run_web.bat
 ```
+*(Or in PowerShell: `.\run_web.ps1`)*
 
-2. Run the game (no installation needed!):
+**Or run backend and frontend separately:**
+```bash
+# Terminal 1: FastAPI Python Backend (Port 8000)
+python api_server.py
+
+# Terminal 2: Next.js Frontend (Port 3000)
+cd frontend
+npm run dev
+```
+Open **[http://localhost:3000](http://localhost:3000)** in your browser!
+
+---
+
+### Option 2: Classic Terminal / Console Game (CLI 💻)
+
+Runs purely in the Python standard library with no external dependencies required:
 ```bash
 python main.py
 ```
-
-The game uses a curated list of 2000+ common English words - no downloads required!
+*(Or double-click `run.bat`)*
 
 ## 🎯 How to Play
 
-1. **Select Game Mode**: Choose between random puzzles or pre-defined challenges
-2. **Choose Difficulty**: Pick Easy, Medium, or Hard based on your skill level
-3. **Select Theme** (Random Mode Only): Choose a theme or play with all words
-4. **Transform Words**: Enter 4-letter words, changing exactly one letter per move
-5. **Use Hints**: Type `hint` to see possible next moves
-6. **Win**: Reach the target word within 10 moves
+1. **Select Game Mode**: Choose between Random Puzzles, Classic Campaign (15 levels), or Custom Sandbox.
+2. **Choose Difficulty**: Pick Easy (3-4 steps), Medium (4-6 steps), or Hard (6-8 steps).
+3. **Select Theme** (Optional): Animals, Colors, Food, Nature, or All Words.
+4. **Transform Words**: Enter valid 4-letter English words, changing exactly one letter per step.
+5. **Use Hints**: Request intelligent BFS hints if you get stuck.
+6. **Win**: Reach the target word in 10 moves or fewer!
 
 ### Example Game (No Theme)
 ```
@@ -55,31 +78,31 @@ Move #4: WARD → WARM (change D to M)
 🎉 CONGRATULATIONS! YOU WIN! 🎉
 ```
 
-### Example Game (Animals Theme)
-```
-START WORD : LAMB
-TARGET WORD: LION
-DIFFICULTY : ~4 steps optimal
-
-Move #1: LAMB → LIMB (change A to I)
-Move #2: LIMB → LIME (change B to E)
-Move #3: LIME → LINE (change M to N)
-Move #4: LINE → LION (change E to O)
-
-🎉 CONGRATULATIONS! YOU WIN! 🎉
-⭐ Excellent! Optimal or better than 4 steps!
-```
-
 ## 📁 Project Structure
 
 ```
 Word_Ladder_Project/
 │
-├── main.py           # Main game logic and user interface
-├── dictionary.py     # Word dictionary and puzzle generation
-├── games.py          # Pre-defined puzzle sets
-├── themes.py         # Themed word lists (animals, colors, food, etc.)
-└── README.md         # This file
+├── api_server.py     # FastAPI backend server with BFS solver endpoints
+├── main.py           # CLI terminal game loop and UI
+├── dictionary.py     # Word dictionary, neighbor graphs, and puzzle generation
+├── common_words.py   # Curated dataset of common 4-letter English words
+├── games.py          # Pre-defined classic puzzle sets
+├── themes.py         # Themed word collections (Animals, Colors, Food, Nature)
+├── run.bat / .ps1    # Terminal game launcher scripts
+├── run_web.bat / .ps1# Full-stack Web application launcher scripts
+├── README.md         # Project documentation
+│
+└── frontend/         # Next.js 16 + React 19 + Tailwind CSS Modern Web UI
+    ├── src/
+    │   ├── app/      # App Router & Root Layout
+    │   ├── components/
+    │   │   ├── LobbyScreen.tsx   # Stage 1: Mode & Puzzle Selector Interface
+    │   │   ├── WordLadder.tsx    # Stage 2: Interactive ladder board
+    │   │   ├── Keyboard.tsx      # On-screen virtual keyboard
+    │   │   ├── GameControls.tsx  # Moves, Hints, and Solver controls
+    │   │   └── Modals...         # Victory, Defeat, Rules, Stats modals
+    │   └── lib/      # Client-side BFS solver and API client
 ```
 
 ## 🔧 Technical Details

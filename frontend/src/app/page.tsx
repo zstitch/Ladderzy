@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { ArrowLeft, Volume2, VolumeX, HelpCircle, BarChart3 } from "lucide-react";
 import { Header } from "@/components/Header";
 import { WordLadder } from "@/components/WordLadder";
 import { Keyboard } from "@/components/Keyboard";
 import { ModeSelector } from "@/components/ModeSelector";
+import { LobbyScreen } from "@/components/LobbyScreen";
 import { GameControls } from "@/components/GameControls";
 import { HintModal } from "@/components/HintModal";
 import { VictoryModal } from "@/components/VictoryModal";
@@ -40,6 +42,9 @@ const DEFAULT_STATS: UserStats = {
 };
 
 export default function Home() {
+  // Screen Stage State: "lobby" for mode/puzzle selection, "game" for focused play arena
+  const [currentScreen, setCurrentScreen] = useState<"lobby" | "game">("lobby");
+
   // Mode & Configuration State
   const [mode, setMode] = useState<"random" | "classic" | "custom">("random");
   const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">("medium");
@@ -367,6 +372,7 @@ export default function Home() {
     setErrorMessage(null);
     setIsWon(false);
     setIsGameOver(false);
+    setCurrentScreen("game");
   };
 
   // Custom solve handler
@@ -397,87 +403,139 @@ export default function Home() {
       </div>
 
       <div className="relative z-10 w-full max-w-5xl mx-auto px-4 pb-12">
-        {/* Top Header */}
-        <Header
-          backendConnected={backendConnected}
-          engineType={engineType}
-          soundEnabled={soundEnabled}
-          onToggleSound={() => {
-            const next = !soundEnabled;
-            setSoundEnabled(next);
-            sounds.enabled = next;
-          }}
-          onOpenRules={() => setIsRulesOpen(true)}
-          onOpenStats={() => setIsStatsOpen(true)}
-        />
-
-        {/* Mode & Configuration Selector */}
-        <ModeSelector
-          currentMode={mode}
-          onSelectMode={setMode}
-          difficulty={difficulty}
-          onSelectDifficulty={(diff) => {
-            setDifficulty(diff);
-            if (mode === "random") initPuzzle(diff, selectedTheme);
-          }}
-          selectedTheme={selectedTheme}
-          onSelectTheme={(theme) => {
-            setSelectedTheme(theme);
-            if (mode === "random") initPuzzle(difficulty, theme);
-          }}
-          onNewRandomPuzzle={() => initPuzzle(difficulty, selectedTheme)}
-          onSelectClassicGame={handleSelectClassicGame}
-          completedClassicGames={completedClassicGames}
-          customStart={customStart}
-          customTarget={customTarget}
-          onCustomStartChange={setCustomStart}
-          onCustomTargetChange={setCustomTarget}
-          onPlayCustom={handlePlayCustom}
-          onSolveCustom={handleSolveCustom}
-        />
-
-        {/* Main Game Stage */}
-        <div className="w-full flex flex-col items-center">
-          {/* Controls Bar */}
-          <GameControls
-            movesLeft={movesLeft}
-            maxMoves={MAX_MOVES}
-            estimatedSteps={estimatedSteps}
-            onOpenHint={handleOpenHint}
-            onRestartRound={handleRestartRound}
-            onOpenSolver={handleOpenSolver}
-            isWon={isWon}
-            isGameOver={isGameOver}
+        {currentScreen === "lobby" ? (
+          <LobbyScreen
+            mode={mode}
+            onSelectMode={setMode}
+            difficulty={difficulty}
+            onSelectDifficulty={(diff) => {
+              setDifficulty(diff);
+              if (mode === "random") initPuzzle(diff, selectedTheme);
+            }}
+            selectedTheme={selectedTheme}
+            onSelectTheme={(theme) => {
+              setSelectedTheme(theme);
+              if (mode === "random") initPuzzle(difficulty, theme);
+            }}
+            completedClassicGames={completedClassicGames}
+            onSelectClassicGame={handleSelectClassicGame}
+            customStart={customStart}
+            customTarget={customTarget}
+            onCustomStartChange={setCustomStart}
+            onCustomTargetChange={setCustomTarget}
+            onSolveCustom={handleSolveCustom}
+            stats={stats}
+            onOpenRules={() => setIsRulesOpen(true)}
+            onOpenStats={() => setIsStatsOpen(true)}
+            startWordPreview={startWord}
+            targetWordPreview={targetWord}
+            estimatedStepsPreview={estimatedSteps}
+            onStartGame={() => setCurrentScreen("game")}
+            backendConnected={backendConnected}
+            engineType={engineType}
           />
+        ) : (
+          <div className="w-full flex flex-col items-center animate-pop">
+            {/* Focused Game Arena Header Bar */}
+            <div className="w-full max-w-2xl flex items-center justify-between mb-4 pt-4 px-1">
+              <button
+                onClick={() => setCurrentScreen("lobby")}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition-all text-xs font-bold shadow-md cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 text-cyan-400" />
+                <span>Menu / Modes</span>
+              </button>
 
-          {/* Central Word Ladder */}
-          <WordLadder
-            startWord={startWord}
-            targetWord={targetWord}
-            path={path}
-            currentInput={currentInput}
-            inputRef={inputRef}
-            focusedIndex={focusedIndex}
-            onInputChange={handleInputChange}
-            onKeyDown={handleKeyDown}
-            onFocusBox={setFocusedIndex}
-            onSubmit={handleSubmitMove}
-            errorMessage={errorMessage}
-            shakeInput={shakeInput}
-            maxMoves={MAX_MOVES}
-            movesLeft={movesLeft}
-            isWon={isWon}
-            isGameOver={isGameOver}
-          />
+              <div className="flex items-center gap-2">
+                <span className="px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-xs font-bold text-slate-300 flex items-center gap-2 shadow-sm">
+                  <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+                  <span className="capitalize">{mode} Mode</span>
+                  <span className="text-slate-600">•</span>
+                  <span className="font-mono text-cyan-400 font-black">{startWord} → {targetWord}</span>
+                </span>
+              </div>
 
-          {/* Virtual On-Screen Keyboard */}
-          <Keyboard
-            onCharClick={handleVirtualChar}
-            onBackspace={handleVirtualBackspace}
-            onEnter={handleSubmitMove}
-            disabled={isWon || isGameOver}
-          />
-        </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => {
+                    const next = !soundEnabled;
+                    setSoundEnabled(next);
+                    sounds.enabled = next;
+                  }}
+                  className="p-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-slate-200 transition-all cursor-pointer"
+                  title={soundEnabled ? "Mute Sound" : "Enable Sound"}
+                >
+                  {soundEnabled ? <Volume2 className="w-4 h-4 text-cyan-400" /> : <VolumeX className="w-4 h-4 text-slate-500" />}
+                </button>
+                <button
+                  onClick={() => setIsRulesOpen(true)}
+                  className="p-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-slate-200 transition-all cursor-pointer"
+                  title="Game Rules"
+                >
+                  <HelpCircle className="w-4 h-4 text-indigo-400" />
+                </button>
+                <button
+                  onClick={() => setIsStatsOpen(true)}
+                  className="p-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-slate-200 transition-all cursor-pointer"
+                  title="Statistics"
+                >
+                  <BarChart3 className="w-4 h-4 text-emerald-400" />
+                </button>
+              </div>
+            </div>
+
+            {/* Controls Bar */}
+            <GameControls
+              movesLeft={movesLeft}
+              maxMoves={MAX_MOVES}
+              estimatedSteps={estimatedSteps}
+              onOpenHint={handleOpenHint}
+              onRestartRound={handleRestartRound}
+              onOpenSolver={handleOpenSolver}
+              isWon={isWon}
+              isGameOver={isGameOver}
+            />
+
+            {/* Central Word Ladder */}
+            <WordLadder
+              startWord={startWord}
+              targetWord={targetWord}
+              path={path}
+              currentInput={currentInput}
+              inputRef={inputRef}
+              focusedIndex={focusedIndex}
+              onInputChange={handleInputChange}
+              onKeyDown={handleKeyDown}
+              onFocusBox={setFocusedIndex}
+              onSubmit={handleSubmitMove}
+              errorMessage={errorMessage}
+              shakeInput={shakeInput}
+              maxMoves={MAX_MOVES}
+              movesLeft={movesLeft}
+              isWon={isWon}
+              isGameOver={isGameOver}
+            />
+
+            {/* Virtual On-Screen Keyboard */}
+            <Keyboard
+              onCharClick={handleVirtualChar}
+              onBackspace={handleVirtualBackspace}
+              onEnter={handleSubmitMove}
+              disabled={isWon || isGameOver}
+            />
+
+            {/* Bottom Quick Return to Lobby Link */}
+            <div className="mt-4 mb-2">
+              <button
+                onClick={() => setCurrentScreen("lobby")}
+                className="text-xs text-slate-500 hover:text-slate-300 flex items-center gap-1.5 transition-colors font-medium cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Return to Mode Selection</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Footer */}

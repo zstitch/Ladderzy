@@ -22,7 +22,6 @@ import {
   CheckCircle2,
   Layers,
   Sparkles,
-  ExternalLink,
 } from "lucide-react";
 
 import { HintModal } from "@/components/HintModal";
@@ -60,24 +59,24 @@ const DEFAULT_STATS: UserStats = {
   optimalWins: 0,
 };
 
-// Flatten predefined games into 15 indexed levels
+// Flatten predefined games into 15 unique indexed levels
 const ALL_CLASSIC_LEVELS = [
-  ...PREDEFINED_GAMES.easy.map(([s, t], i) => ({
+  ...PREDEFINED_GAMES.easy.slice(0, 5).map(([s, t], i) => ({
     id: i + 1,
-    start: s,
-    target: t,
+    start: s.toUpperCase(),
+    target: t.toUpperCase(),
     difficulty: "easy" as const,
   })),
-  ...PREDEFINED_GAMES.medium.map(([s, t], i) => ({
+  ...PREDEFINED_GAMES.medium.slice(0, 5).map(([s, t], i) => ({
     id: i + 6,
-    start: s,
-    target: t,
+    start: s.toUpperCase(),
+    target: t.toUpperCase(),
     difficulty: "medium" as const,
   })),
-  ...PREDEFINED_GAMES.hard.map(([s, t], i) => ({
+  ...PREDEFINED_GAMES.hard.slice(0, 5).map(([s, t], i) => ({
     id: i + 11,
-    start: s,
-    target: t,
+    start: s.toUpperCase(),
+    target: t.toUpperCase(),
     difficulty: "hard" as const,
   })),
 ];
@@ -267,10 +266,9 @@ export default function Home() {
     }
   };
 
-  // Global physical keyboard capture for seamless typing anywhere
+  // Global physical keyboard capture
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      // Ignore if user is inside custom input boxes or modal inputs
       const activeTag = document.activeElement?.tagName?.toLowerCase();
       const activeId = (document.activeElement as HTMLElement)?.id;
       if (activeTag === "input" && activeId?.startsWith("custom-")) {
@@ -490,15 +488,6 @@ export default function Home() {
     inputRefs[0]?.current?.focus();
   };
 
-  // Custom solve handler
-  const handleSolveCustom = async () => {
-    const start = customStart.toUpperCase().trim();
-    const target = customTarget.toUpperCase().trim();
-    const result = await apiSolvePuzzle(start, target);
-    setSolverResult(result);
-    setIsSolveOpen(true);
-  };
-
   const handleResetStats = () => {
     setStats(DEFAULT_STATS);
     if (typeof window !== "undefined") {
@@ -509,15 +498,18 @@ export default function Home() {
   };
 
   return (
-    <div className="bg-[#0B0E17] text-slate-100 min-h-screen w-full overflow-x-hidden relative flex flex-col justify-between bg-[radial-gradient(ellipse_at_bottom_left,_rgba(245,158,11,0.12),_transparent_50%),radial-gradient(ellipse_at_bottom_right,_rgba(245,158,11,0.10),_transparent_50%)]">
+    <div className="min-h-screen w-full relative overflow-x-hidden text-slate-100 select-none bg-[url('/bg.png')] bg-cover bg-center bg-no-repeat bg-fixed flex flex-col justify-between">
+      {/* Subtle Atmospheric Overlay */}
+      <div className="fixed inset-0 bg-gradient-to-b from-[#070A12]/40 via-transparent to-[#070A12]/50 pointer-events-none z-0" />
+
       {/* 2. TOP NAVIGATION BAR */}
-      <header className="w-full border-b border-slate-800/80 bg-[#0B0E17]/80 backdrop-blur-md sticky top-0 z-30">
-        <div className="max-w-[1400px] mx-auto px-6 py-4 flex items-center justify-between">
-          {/* Left: Interlocking golden squares SVG + bold title + badge */}
+      <header className="relative z-10 w-full">
+        <div className="max-w-[1380px] mx-auto px-6 pt-4 pb-3 flex items-center justify-between">
+          {/* Left: Interlocking golden squares SVG + bold WORD LADDER + PRO badge */}
           <div className="flex items-center gap-3">
             <div className="relative flex items-center justify-center">
               <svg
-                className="w-7 h-7 text-amber-500 drop-shadow-[0_0_10px_rgba(245,158,11,0.4)]"
+                className="w-7 h-7 text-amber-500 drop-shadow-[0_0_10px_rgba(245,158,11,0.45)]"
                 viewBox="0 0 28 28"
                 fill="none"
               >
@@ -527,7 +519,7 @@ export default function Home() {
                   width="14"
                   height="14"
                   rx="3.5"
-                  className="stroke-amber-500 fill-amber-500/20"
+                  className="stroke-amber-400 fill-amber-500/25"
                   strokeWidth="2.5"
                 />
                 <rect
@@ -536,20 +528,22 @@ export default function Home() {
                   width="14"
                   height="14"
                   rx="3.5"
-                  className="stroke-amber-400 fill-amber-400/30"
+                  className="stroke-amber-300 fill-amber-400/35"
                   strokeWidth="2.5"
                 />
               </svg>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-lg font-black tracking-wider text-white">WORD LADDER</span>
-              <span className="text-amber-400 border border-amber-500/50 bg-amber-500/10 text-[10px] px-2 py-0.5 rounded font-mono font-bold tracking-widest shadow-[0_0_12px_rgba(245,158,11,0.2)]">
+              <span className="text-lg font-black tracking-wider text-white drop-shadow-sm">
+                WORD LADDER
+              </span>
+              <span className="text-amber-400 border border-amber-400/50 bg-amber-500/10 text-[10px] px-2 py-0.5 rounded font-mono font-bold tracking-widest shadow-[0_0_12px_rgba(245,158,11,0.2)]">
                 PRO
               </span>
             </div>
           </div>
 
-          {/* Right: 3 square icon buttons + Menu button */}
+          {/* Right: 3 translucent icon buttons + Menu button */}
           <div className="flex items-center gap-2.5">
             <button
               onClick={() => {
@@ -557,17 +551,17 @@ export default function Home() {
                 setSoundEnabled(next);
                 sounds.enabled = next;
               }}
-              className="bg-[#161B2B] border border-slate-800 rounded-xl p-2.5 text-slate-300 hover:border-amber-500/50 hover:text-amber-400 transition-colors cursor-pointer shadow-sm"
-              title={soundEnabled ? "Sound Effects Enabled" : "Sound Effects Muted"}
+              className="bg-[#0F1526]/55 backdrop-blur-md border border-white/10 rounded-xl p-2.5 text-slate-200 hover:border-amber-400/50 hover:text-amber-400 transition-colors cursor-pointer shadow-sm"
+              title={soundEnabled ? "Mute Sound" : "Enable Sound"}
               aria-label="Toggle Sound"
             >
-              {soundEnabled ? <Volume2 className="w-4 h-4 text-amber-400" /> : <VolumeX className="w-4 h-4 text-slate-500" />}
+              {soundEnabled ? <Volume2 className="w-4 h-4 text-amber-400" /> : <VolumeX className="w-4 h-4 text-slate-400" />}
             </button>
 
             <button
               onClick={() => setIsStatsOpen(true)}
-              className="bg-[#161B2B] border border-slate-800 rounded-xl p-2.5 text-slate-300 hover:border-amber-500/50 hover:text-amber-400 transition-colors cursor-pointer shadow-sm"
-              title="Player Statistics"
+              className="bg-[#0F1526]/55 backdrop-blur-md border border-white/10 rounded-xl p-2.5 text-slate-200 hover:border-amber-400/50 hover:text-amber-400 transition-colors cursor-pointer shadow-sm"
+              title="Statistics"
               aria-label="Statistics"
             >
               <BarChart3 className="w-4 h-4" />
@@ -575,114 +569,93 @@ export default function Home() {
 
             <button
               onClick={() => setIsRulesOpen(true)}
-              className="bg-[#161B2B] border border-slate-800 rounded-xl p-2.5 text-slate-300 hover:border-amber-500/50 hover:text-amber-400 transition-colors cursor-pointer shadow-sm"
-              title="Game Rules & Guide"
+              className="bg-[#0F1526]/55 backdrop-blur-md border border-white/10 rounded-xl p-2.5 text-slate-200 hover:border-amber-400/50 hover:text-amber-400 transition-colors cursor-pointer shadow-sm"
+              title="Rules"
               aria-label="Rules"
             >
               <HelpCircle className="w-4 h-4" />
             </button>
 
             <button
-              onClick={() => {
-                // Quick restart or cycle
-                handleRestartRound();
-              }}
-              className="px-4 py-2 rounded-xl bg-[#161B2B] border border-slate-800 flex items-center gap-2 text-sm font-semibold text-slate-300 hover:border-amber-500/50 hover:text-white transition-colors cursor-pointer shadow-sm"
+              onClick={handleRestartRound}
+              className="px-4 py-2 rounded-xl bg-[#0F1526]/55 backdrop-blur-md border border-white/10 flex items-center gap-2 text-xs font-semibold text-slate-200 hover:border-amber-400/50 hover:text-white transition-colors cursor-pointer shadow-sm"
             >
               <Menu className="w-4 h-4 text-amber-400" />
-              <span>Reset Game</span>
+              <span>Menu</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* 3. UNIFIED 3-COLUMN SINGLE-PAGE GRID */}
-      <main className="max-w-[1400px] w-full mx-auto px-6 py-6 grid grid-cols-12 gap-6 items-start flex-1">
-        {/* LEFT COLUMN: NAVIGATION SIDEBAR */}
+      {/* 3. 3-COLUMN GRID WITH SHORTER, EQUAL-HEIGHT SIDEBARS */}
+      <main className="relative z-10 max-w-[1380px] w-full mx-auto px-6 py-4 grid grid-cols-12 gap-6 items-start flex-1">
+        {/* COLUMN 1: LEFT NAVIGATION CARD (Height locked to exactly 450px) */}
         <aside className="col-span-12 lg:col-span-3">
-          <div className="bg-[#121624]/90 backdrop-blur-md border border-slate-800/80 rounded-2xl p-4 flex flex-col justify-between min-h-[560px] shadow-2xl">
-            {/* Top Nav Items (4 stacked items) */}
-            <div className="space-y-2.5">
-              {/* Item 1: Play */}
+          <div className="bg-[#0B101E]/45 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.45)] lg:h-[450px] flex flex-col justify-between p-4 overflow-hidden">
+            {/* Top Nav List */}
+            <div className="space-y-2">
+              {/* 1. Play */}
               <button
                 onClick={() => {
                   setMode("random");
                   initPuzzle(difficulty, selectedTheme);
                 }}
-                className={`w-full text-left rounded-xl p-3.5 flex items-center justify-between transition-all cursor-pointer ${
+                className={`w-full text-left rounded-xl p-3 flex items-center justify-between transition-all cursor-pointer ${
                   mode === "random"
-                    ? "bg-gradient-to-r from-amber-500/20 to-amber-500/5 border border-amber-500/60 text-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.08)]"
-                    : "bg-[#161B2B]/40 border border-slate-800 text-slate-300 hover:border-amber-500/40 hover:bg-[#161B2B]"
+                    ? "bg-gradient-to-r from-amber-500/20 to-amber-500/5 border border-amber-400/60 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.12)]"
+                    : "hover:bg-white/5 text-slate-200 border border-transparent"
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <div
-                    className={`p-2 rounded-lg ${
-                      mode === "random"
-                        ? "bg-amber-500/20 text-amber-400"
-                        : "bg-slate-800/60 text-slate-400"
-                    }`}
-                  >
-                    <Gamepad2 className="w-4 h-4" />
-                  </div>
+                  <Gamepad2 className="w-4 h-4 text-amber-400" />
                   <div>
-                    <div className="text-sm font-bold text-white leading-tight">Play</div>
-                    <div className="text-xs text-slate-400 mt-0.5">Solve word ladders</div>
+                    <div className="text-xs font-bold text-white leading-tight">Play</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">Solve word ladders</div>
                   </div>
                 </div>
                 {mode === "random" && (
-                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shadow-[0_0_8px_#f59e0b]" />
+                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shadow-[0_0_6px_#f59e0b]" />
                 )}
               </button>
 
-              {/* Item 2: Levels */}
+              {/* 2. Levels */}
               <button
                 onClick={() => {
                   setMode("classic");
                   handleSelectClassicGame(selectedLevelId);
                 }}
-                className={`w-full text-left rounded-xl p-3.5 flex items-center justify-between transition-all cursor-pointer ${
+                className={`w-full text-left rounded-xl p-3 flex items-center justify-between transition-all cursor-pointer ${
                   mode === "classic"
-                    ? "bg-gradient-to-r from-amber-500/20 to-amber-500/5 border border-amber-500/60 text-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.08)]"
-                    : "bg-[#161B2B]/40 border border-slate-800 text-slate-300 hover:border-amber-500/40 hover:bg-[#161B2B]"
+                    ? "bg-gradient-to-r from-amber-500/20 to-amber-500/5 border border-amber-400/60 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.12)]"
+                    : "hover:bg-white/5 text-slate-200 border border-transparent"
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <div
-                    className={`p-2 rounded-lg ${
-                      mode === "classic"
-                        ? "bg-amber-500/20 text-amber-400"
-                        : "bg-slate-800/60 text-slate-400"
-                    }`}
-                  >
-                    <Trophy className="w-4 h-4" />
-                  </div>
+                  <Trophy className="w-4 h-4 text-amber-400" />
                   <div>
-                    <div className="text-sm font-bold text-white leading-tight">Levels</div>
-                    <div className="text-xs text-slate-400 mt-0.5">15 handpicked levels</div>
+                    <div className="text-xs font-bold text-white leading-tight">Levels</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">15 handpicked levels</div>
                   </div>
                 </div>
                 {mode === "classic" ? (
-                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shadow-[0_0_8px_#f59e0b]" />
+                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shadow-[0_0_6px_#f59e0b]" />
                 ) : (
-                  <span className="text-[10px] font-mono text-slate-500 font-bold px-1.5 py-0.5 rounded bg-slate-800/80">
+                  <span className="text-[10px] font-mono text-slate-400 font-bold px-1.5 py-0.5 rounded bg-white/5">
                     15
                   </span>
                 )}
               </button>
 
-              {/* Item 3: Statistics */}
+              {/* 3. Statistics */}
               <button
                 onClick={() => setIsStatsOpen(true)}
-                className="w-full text-left rounded-xl p-3.5 flex items-center justify-between bg-[#161B2B]/40 border border-slate-800 text-slate-300 hover:border-amber-500/40 hover:bg-[#161B2B] transition-all cursor-pointer"
+                className="w-full text-left rounded-xl p-3 hover:bg-white/5 text-slate-200 flex items-center justify-between transition-all cursor-pointer border border-transparent"
               >
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-slate-800/60 text-slate-400">
-                    <BarChart3 className="w-4 h-4" />
-                  </div>
+                  <BarChart3 className="w-4 h-4 text-slate-300" />
                   <div>
-                    <div className="text-sm font-bold text-white leading-tight">Statistics</div>
-                    <div className="text-xs text-slate-400 mt-0.5">Track your progress</div>
+                    <div className="text-xs font-bold text-white leading-tight">Statistics</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">Track your progress</div>
                   </div>
                 </div>
                 <span className="text-[11px] font-mono font-bold text-amber-400/90">
@@ -690,86 +663,69 @@ export default function Home() {
                 </span>
               </button>
 
-              {/* Item 4: How to Play */}
+              {/* 4. How to Play */}
               <button
                 onClick={() => setIsRulesOpen(true)}
-                className="w-full text-left rounded-xl p-3.5 flex items-center justify-between bg-[#161B2B]/40 border border-slate-800 text-slate-300 hover:border-amber-500/40 hover:bg-[#161B2B] transition-all cursor-pointer"
+                className="w-full text-left rounded-xl p-3 hover:bg-white/5 text-slate-200 flex items-center justify-between transition-all cursor-pointer border border-transparent"
               >
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-slate-800/60 text-slate-400">
-                    <HelpCircle className="w-4 h-4" />
-                  </div>
+                  <HelpCircle className="w-4 h-4 text-slate-300" />
                   <div>
-                    <div className="text-sm font-bold text-white leading-tight">How to Play</div>
-                    <div className="text-xs text-slate-400 mt-0.5">Learn the rules</div>
+                    <div className="text-xs font-bold text-white leading-tight">How to Play</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">Learn the rules</div>
                   </div>
                 </div>
-                <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
+                <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
               </button>
             </div>
 
-            {/* Bottom Quote Box & Status */}
-            <div className="space-y-3 pt-4 border-t border-slate-800/80">
-              <div className="bg-[#0E121E]/80 border border-slate-800/60 rounded-xl p-3 flex items-start gap-2.5">
-                <span className="text-amber-400 text-lg font-serif font-black leading-none">“</span>
-                <p className="text-xs text-slate-400 italic leading-relaxed">
-                  Change one letter. Find the ladder.
-                </p>
-              </div>
-
-              {/* Backend status badge */}
-              <div className="flex items-center justify-between px-2 text-[11px] text-slate-500">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      backendConnected ? "bg-emerald-400" : "bg-amber-400"
-                    }`}
-                  />
-                  <span>{backendConnected ? "FastAPI Online" : "Client Engine"}</span>
-                </div>
-                <span className="font-mono text-slate-400 capitalize">{engineType}</span>
-              </div>
+            {/* Bottom Quote Footer */}
+            <div className="border-t border-white/10 pt-3 px-2 flex items-center gap-2">
+              <span className="text-amber-400 text-base font-serif font-black leading-none">“</span>
+              <p className="text-xs text-slate-400 italic">
+                Change one letter. Find the ladder.
+              </p>
             </div>
           </div>
         </aside>
 
-        {/* CENTER COLUMN: MAIN GAMEPLAY & CONTROLS */}
+        {/* COLUMN 2: TALLER CENTER GAMEPLAY CABINET */}
         <section className="col-span-12 lg:col-span-6">
-          <div className="bg-[#121624]/95 backdrop-blur-md border border-amber-500/30 rounded-2xl p-6 space-y-5 shadow-[0_0_40px_rgba(0,0,0,0.6)] relative">
+          <div className="bg-[#0B101E]/55 backdrop-blur-xl border border-amber-400/35 rounded-2xl shadow-[0_12px_45px_rgba(0,0,0,0.6),0_0_25px_rgba(245,158,11,0.08)] p-5 space-y-4">
             {/* 1. Top HUD Bar */}
-            <div className="bg-[#171C2E] border border-slate-800 rounded-xl p-3.5 flex items-center justify-between shadow-inner">
+            <div className="bg-[#0F1629]/60 border border-white/10 rounded-xl p-3 flex items-center justify-between shadow-inner">
               {/* Left: Moves Left */}
-              <div className="flex items-center gap-3">
-                <div className="bg-amber-500/15 text-amber-400 p-2.5 rounded-full border border-amber-500/30 shadow-[0_0_12px_rgba(245,158,11,0.15)] flex items-center justify-center">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-amber-500/20 text-amber-400 border border-amber-400/40 flex items-center justify-center shadow-[0_0_10px_rgba(245,158,11,0.2)]">
                   <Zap className="w-4 h-4 fill-amber-400/20" />
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
+                  <div className="text-[9px] uppercase font-bold tracking-wider text-slate-400">
                     MOVES LEFT
                   </div>
-                  <div className="text-sm font-black text-white font-mono">
+                  <div className="text-xs font-black text-white font-mono">
                     {movesLeft} <span className="text-slate-500 font-normal">/ {MAX_MOVES}</span>
                   </div>
                 </div>
               </div>
 
-              {/* Center: Divider + Optimal Target */}
-              <div className="hidden sm:flex items-center gap-4 px-3 border-x border-slate-800">
+              {/* Center: Optimal Target */}
+              <div className="flex items-center gap-3 px-3 border-x border-white/10">
                 <div className="text-center">
-                  <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
+                  <div className="text-[9px] uppercase font-bold tracking-wider text-slate-400">
                     OPTIMAL TARGET
                   </div>
-                  <div className="text-sm font-black text-amber-400 font-mono">
+                  <div className="text-xs font-black text-amber-400 font-mono">
                     ~{estimatedSteps} steps
                   </div>
                 </div>
               </div>
 
-              {/* Right: 3 Action Pills */}
-              <div className="flex items-center gap-1.5 sm:gap-2">
+              {/* Right: 3 Action Buttons */}
+              <div className="flex items-center gap-1.5">
                 <button
                   onClick={handleOpenHint}
-                  className="border border-amber-500/60 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
+                  className="border border-amber-400/60 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
                   title="Get an intelligent AI hint"
                 >
                   <Lightbulb className="w-3.5 h-3.5 text-amber-400" />
@@ -778,19 +734,19 @@ export default function Home() {
 
                 <button
                   onClick={handleRestartRound}
-                  className="bg-[#1E2438] border border-slate-700/70 text-slate-300 hover:border-slate-500 hover:text-white px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
-                  title="Restart round to start word"
+                  className="bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 hover:border-white/20 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
+                  title="Restart round"
                 >
-                  <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
+                  <RotateCcw className="w-3.5 h-3.5 text-slate-300" />
                   <span className="hidden sm:inline">Restart</span>
                 </button>
 
                 <button
                   onClick={handleOpenSolver}
-                  className="bg-[#1E2438] border border-slate-700/70 text-slate-300 hover:border-slate-500 hover:text-white px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
+                  className="bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 hover:border-white/20 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
                   title="View full BFS optimal solution"
                 >
-                  <Eye className="w-3.5 h-3.5 text-slate-400" />
+                  <Eye className="w-3.5 h-3.5 text-slate-300" />
                   <span className="hidden sm:inline">Solution</span>
                 </button>
               </div>
@@ -798,25 +754,25 @@ export default function Home() {
 
             {/* 2. Start Word & Target Word Side-by-Side Showcase */}
             <div className="grid grid-cols-11 gap-3 items-center">
-              {/* Left Box: START WORD */}
-              <div className="col-span-5 bg-[#151A2C] border border-sky-500/25 rounded-xl p-4 shadow-lg flex flex-col items-center">
-                <div className="w-full text-[11px] font-bold tracking-wider text-sky-400 uppercase mb-3 flex items-center justify-between">
+              {/* Start Word Box */}
+              <div className="col-span-5 bg-[#0F172A]/60 border border-sky-400/25 rounded-xl p-3.5 shadow-lg flex flex-col items-center">
+                <div className="w-full text-[10px] font-bold tracking-wider text-sky-400 uppercase mb-2.5 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
-                    <Flag className="w-3.5 h-3.5" />
+                    <Flag className="w-3 h-3" />
                     <span>START WORD</span>
                   </span>
                   {path.length > 1 && (
-                    <span className="text-[10px] text-slate-400 font-normal">step 0</span>
+                    <span className="text-[9px] text-slate-400 font-normal">step 0</span>
                   )}
                 </div>
-                <div className="flex items-center justify-center gap-1.5 sm:gap-2">
+                <div className="flex items-center justify-center gap-1.5">
                   {startWord
                     .slice(0, 4)
                     .split("")
                     .map((char, i) => (
                       <div
                         key={i}
-                        className="w-10 h-12 sm:w-12 sm:h-14 rounded-xl bg-[#1A233A] border border-sky-400/60 shadow-[0_0_12px_rgba(56,189,248,0.2)] text-white font-mono text-lg sm:text-xl font-bold flex items-center justify-center transition-transform hover:scale-105"
+                        className="w-11 h-13 rounded-xl bg-[#162238]/80 border border-sky-400/70 shadow-[0_0_12px_rgba(56,189,248,0.2)] text-white font-mono text-lg font-bold flex items-center justify-center transition-transform hover:scale-105"
                       >
                         {char}
                       </div>
@@ -827,33 +783,32 @@ export default function Home() {
               {/* Center Arrow */}
               <div className="col-span-1 flex flex-col items-center justify-center">
                 <div
-                  className="w-9 h-9 rounded-full bg-[#1A2035] border border-slate-700 flex items-center justify-center text-slate-300 font-bold shadow-md hover:border-amber-400 transition-colors"
+                  className="w-8 h-8 rounded-full bg-white/5 border border-white/15 flex items-center justify-center text-slate-300 text-sm font-bold shadow-md hover:border-amber-400 transition-colors"
                   title={`${estimatedSteps} optimal steps`}
                 >
                   →
                 </div>
-                <div className="text-[9px] text-slate-400 text-center font-medium leading-tight whitespace-nowrap mt-1 hidden sm:block">
-                  ~{estimatedSteps} steps
+                <div className="text-[11px] text-slate-400 text-center font-medium leading-tight whitespace-nowrap mt-1 hidden sm:block">
+                  ~{estimatedSteps} steps optimal
                 </div>
               </div>
 
-              {/* Right Box: TARGET WORD (GOAL) */}
-              <div className="col-span-5 bg-[#1A1826] border border-amber-500/25 rounded-xl p-4 shadow-lg flex flex-col items-center">
-                <div className="w-full text-[11px] font-bold tracking-wider text-amber-400 uppercase mb-3 flex items-center justify-between">
+              {/* Target Word Box */}
+              <div className="col-span-5 bg-[#1C161D]/60 border border-amber-400/25 rounded-xl p-3.5 shadow-lg flex flex-col items-center">
+                <div className="w-full text-[10px] font-bold tracking-wider text-amber-400 uppercase mb-2.5 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
-                    <Target className="w-3.5 h-3.5" />
-                    <span>TARGET WORD</span>
+                    <Target className="w-3 h-3" />
+                    <span>TARGET WORD (GOAL)</span>
                   </span>
-                  <span className="text-[10px] font-mono text-amber-400/70">GOAL</span>
                 </div>
-                <div className="flex items-center justify-center gap-1.5 sm:gap-2">
+                <div className="flex items-center justify-center gap-1.5">
                   {targetWord
                     .slice(0, 4)
                     .split("")
                     .map((char, i) => (
                       <div
                         key={i}
-                        className="w-10 h-12 sm:w-12 sm:h-14 rounded-xl bg-[#2A221B] border border-amber-400/60 shadow-[0_0_12px_rgba(245,158,11,0.2)] text-white font-mono text-lg sm:text-xl font-bold flex items-center justify-center transition-transform hover:scale-105"
+                        className="w-11 h-13 rounded-xl bg-[#2C2118]/80 border border-amber-400/70 shadow-[0_0_12px_rgba(245,158,11,0.2)] text-white font-mono text-lg font-bold flex items-center justify-center transition-transform hover:scale-105"
                       >
                         {char}
                       </div>
@@ -862,9 +817,9 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Current Path Progress Breadcrumb (if user made moves) */}
+            {/* Path Breadcrumbs if user made moves */}
             {path.length > 1 && (
-              <div className="bg-[#151A2C]/60 border border-slate-800 rounded-xl px-4 py-2.5 flex items-center gap-2 overflow-x-auto text-xs text-slate-300">
+              <div className="bg-[#0F172A]/50 border border-white/10 rounded-xl px-3.5 py-2 flex items-center gap-2 overflow-x-auto text-xs text-slate-300">
                 <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider shrink-0">
                   Current:
                 </span>
@@ -887,9 +842,9 @@ export default function Home() {
               </div>
             )}
 
-            {/* 3. Active Move Input Section */}
-            <div className="bg-[#151A2C] border border-slate-800 rounded-xl p-5 space-y-4 shadow-md">
-              {/* Top row */}
+            {/* 3. Your Next Move Input Box */}
+            <div className="bg-[#0F172A]/60 border border-white/10 rounded-xl p-4 space-y-3.5 shadow-md">
+              {/* Header */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Pencil className="w-3.5 h-3.5 text-amber-400" />
@@ -908,9 +863,9 @@ export default function Home() {
               </div>
 
               {/* Input Row */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div
-                  className={`flex items-center justify-center gap-3 mx-auto ${
+                  className={`flex items-center justify-center gap-2.5 mx-auto ${
                     shakeInput ? "animate-shake" : ""
                   }`}
                 >
@@ -929,10 +884,10 @@ export default function Home() {
                         onKeyDown={(e) => handleKeyDown(e, index)}
                         onClick={() => setFocusedIndex(index)}
                         onFocus={() => setFocusedIndex(index)}
-                        className={`w-14 h-16 rounded-xl bg-[#1C2237] text-2xl font-mono font-bold text-white flex items-center justify-center text-center uppercase focus:outline-none transition-all cursor-text ${
+                        className={`w-13 h-14 rounded-xl bg-[#161F33]/80 text-xl font-mono font-bold text-white flex items-center justify-center text-center uppercase focus:outline-none transition-all cursor-text ${
                           isFocused
                             ? "border-2 border-sky-400 shadow-[0_0_15px_rgba(56,189,248,0.35)]"
-                            : "border border-slate-700 hover:border-slate-600"
+                            : "border border-white/15 hover:border-white/30"
                         }`}
                         aria-label={`Letter ${index + 1}`}
                       />
@@ -940,39 +895,39 @@ export default function Home() {
                   })}
                 </div>
 
-                {/* Right side inside box: Compact Random / Valid word button */}
+                {/* Right-aligned Random / Valid word button */}
                 <button
                   onClick={handleRandomValidWord}
                   type="button"
-                  className="bg-[#1E253A] border border-slate-700 hover:border-amber-400 hover:text-amber-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-300 transition-all cursor-pointer whitespace-nowrap font-medium flex items-center gap-1.5 shadow-sm"
-                  title="Generate a valid single-letter variation of the current word"
+                  className="bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-xs text-slate-200 hover:border-amber-400/50 hover:text-amber-300 transition-all cursor-pointer whitespace-nowrap font-medium flex items-center gap-1.5 shadow-sm"
+                  title="Generate a valid single-letter variation of current word"
                 >
                   <Shuffle className="w-3.5 h-3.5 text-amber-400" />
                   <span>Random / Valid word</span>
                 </button>
               </div>
 
-              {/* Error Alert Message */}
+              {/* Error message */}
               {errorMessage && (
-                <div className="text-rose-400 text-xs font-semibold text-center flex items-center justify-center gap-1.5 animate-shake bg-rose-500/10 border border-rose-500/30 rounded-lg py-2">
+                <div className="text-rose-400 text-xs font-semibold text-center flex items-center justify-center gap-1.5 animate-shake bg-rose-500/10 border border-rose-500/30 rounded-lg py-1.5">
                   <span>⚠️</span>
                   <span>{errorMessage}</span>
                 </div>
               )}
 
-              {/* Primary Submit Button */}
+              {/* Submit Button */}
               <button
                 onClick={handleSubmitMove}
                 type="button"
-                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#D99B38] via-[#E5A93C] to-[#D99B38] hover:brightness-110 text-slate-950 font-bold text-sm tracking-wide shadow-lg cursor-pointer transition-all flex items-center justify-center gap-2"
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-[#D99B38] via-[#E5A93C] to-[#D99B38] hover:brightness-110 text-slate-950 font-bold text-sm tracking-wide shadow-lg cursor-pointer transition-all flex items-center justify-center gap-2"
               >
                 <span>Submit Move</span>
                 <span className="text-base">→</span>
               </button>
             </div>
 
-            {/* 4. Bottom Inline Configuration Dock */}
-            <div className="grid grid-cols-12 gap-4 pt-3 border-t border-slate-800/80">
+            {/* 4. Bottom Inline Mode & Word Selector */}
+            <div className="grid grid-cols-12 gap-4 pt-2 border-t border-white/10">
               {/* Left (col-span-6): GAME MODE */}
               <div className="col-span-12 md:col-span-6 space-y-2">
                 <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5">
@@ -980,132 +935,122 @@ export default function Home() {
                   <span>GAME MODE</span>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
-                  {/* Mode: Random */}
                   <button
                     onClick={() => {
                       setMode("random");
                       initPuzzle(difficulty, selectedTheme);
                     }}
-                    className={`p-2.5 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
+                    className={`p-2 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
                       mode === "random"
-                        ? "border border-amber-500/70 bg-amber-500/10 text-amber-300 shadow-sm"
-                        : "bg-[#161B2B] border border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700"
+                        ? "border border-amber-400/70 bg-amber-500/15 text-amber-300 shadow-sm"
+                        : "bg-white/5 border border-white/10 text-slate-400 hover:text-slate-200"
                     }`}
                   >
                     <span className="text-xs font-bold leading-tight">Random</span>
-                    <span className="text-[10px] text-slate-500 mt-0.5">Endless</span>
+                    <span className="text-[10px] text-slate-400 mt-0.5">Endless</span>
                   </button>
 
-                  {/* Mode: Classic */}
                   <button
                     onClick={() => {
                       setMode("classic");
                       handleSelectClassicGame(selectedLevelId);
                     }}
-                    className={`p-2.5 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
+                    className={`p-2 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
                       mode === "classic"
-                        ? "border border-amber-500/70 bg-amber-500/10 text-amber-300 shadow-sm"
-                        : "bg-[#161B2B] border border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700"
+                        ? "border border-amber-400/70 bg-amber-500/15 text-amber-300 shadow-sm"
+                        : "bg-white/5 border border-white/10 text-slate-400 hover:text-slate-200"
                     }`}
                   >
                     <span className="text-xs font-bold leading-tight">Classic</span>
-                    <span className="text-[10px] text-slate-500 mt-0.5">15 Levels</span>
+                    <span className="text-[10px] text-slate-400 mt-0.5">15 Levels</span>
                   </button>
 
-                  {/* Mode: Custom */}
                   <button
                     onClick={() => {
                       setMode("custom");
                     }}
-                    className={`p-2.5 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
+                    className={`p-2 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
                       mode === "custom"
-                        ? "border border-amber-500/70 bg-amber-500/10 text-amber-300 shadow-sm"
-                        : "bg-[#161B2B] border border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700"
+                        ? "border border-amber-400/70 bg-amber-500/15 text-amber-300 shadow-sm"
+                        : "bg-white/5 border border-white/10 text-slate-400 hover:text-slate-200"
                     }`}
                   >
                     <span className="text-xs font-bold leading-tight">Custom</span>
-                    <span className="text-[10px] text-slate-500 mt-0.5">Solver</span>
+                    <span className="text-[10px] text-slate-400 mt-0.5">Solver</span>
                   </button>
                 </div>
               </div>
 
-              {/* Right (col-span-6): Contextual Mode Controls */}
+              {/* Right (col-span-6): Contextual Controls */}
               <div className="col-span-12 md:col-span-6 space-y-2">
                 {mode === "custom" ? (
                   <div>
-                    <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-2 flex items-center justify-between">
+                    <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
                       <span>START & TARGET WORDS</span>
                       <button
                         onClick={handlePlayCustom}
                         className="text-amber-400 hover:underline font-bold text-[10px] cursor-pointer"
                       >
-                        Load Puzzle →
+                        Play →
                       </button>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <input
-                          id="custom-start"
-                          type="text"
-                          maxLength={4}
-                          value={customStart}
-                          onChange={(e) => setCustomStart(e.target.value.toUpperCase())}
-                          placeholder="START"
-                          className="w-full bg-[#181E30] border border-slate-700 focus:border-amber-400 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold uppercase text-white focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <input
-                          id="custom-target"
-                          type="text"
-                          maxLength={4}
-                          value={customTarget}
-                          onChange={(e) => setCustomTarget(e.target.value.toUpperCase())}
-                          placeholder="GOAL"
-                          className="w-full bg-[#181E30] border border-slate-700 focus:border-amber-400 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold uppercase text-white focus:outline-none"
-                        />
-                      </div>
+                      <input
+                        id="custom-start"
+                        type="text"
+                        maxLength={4}
+                        value={customStart}
+                        onChange={(e) => setCustomStart(e.target.value.toUpperCase())}
+                        placeholder="Start: LEAD"
+                        className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase text-white focus:outline-none focus:border-amber-400/70"
+                      />
+                      <input
+                        id="custom-target"
+                        type="text"
+                        maxLength={4}
+                        value={customTarget}
+                        onChange={(e) => setCustomTarget(e.target.value.toUpperCase())}
+                        placeholder="Target: GOLD"
+                        className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase text-white focus:outline-none focus:border-amber-400/70"
+                      />
                     </div>
                   </div>
                 ) : mode === "classic" ? (
                   <div>
-                    <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-2 flex items-center justify-between">
+                    <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
                       <span>SELECT LEVEL (1-15)</span>
                       <span className="text-amber-400 text-[10px] font-mono">
                         Level {selectedLevelId}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <select
-                        value={selectedLevelId}
-                        onChange={(e) => handleSelectClassicGame(Number(e.target.value))}
-                        className="w-full bg-[#181E30] border border-slate-700 focus:border-amber-400 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-white focus:outline-none cursor-pointer"
-                      >
-                        {ALL_CLASSIC_LEVELS.map((lvl) => {
-                          const isDone = completedClassicGames[`${lvl.start}_${lvl.target}`];
-                          return (
-                            <option key={lvl.id} value={lvl.id}>
-                              Level {lvl.id}: {lvl.start} → {lvl.target} ({lvl.difficulty}){" "}
-                              {isDone ? "✓" : ""}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </div>
+                    <select
+                      value={selectedLevelId}
+                      onChange={(e) => handleSelectClassicGame(Number(e.target.value))}
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-bold text-white focus:outline-none focus:border-amber-400/70 cursor-pointer"
+                    >
+                      {ALL_CLASSIC_LEVELS.map((lvl) => {
+                        const isDone = completedClassicGames[`${lvl.start}_${lvl.target}`];
+                        return (
+                          <option key={lvl.id} value={lvl.id} className="bg-[#0B101E] text-white">
+                            Level {lvl.id}: {lvl.start} → {lvl.target} ({lvl.difficulty}){" "}
+                            {isDone ? "✓" : ""}
+                          </option>
+                        );
+                      })}
+                    </select>
                   </div>
                 ) : (
                   <div>
-                    <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-2 flex items-center justify-between">
+                    <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
                       <span>DIFFICULTY & THEME</span>
                       <button
                         onClick={() => initPuzzle(difficulty, selectedTheme)}
                         className="text-amber-400 hover:underline font-bold text-[10px] cursor-pointer"
                       >
-                        New Puzzle ↺
+                        New ↺
                       </button>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      {/* Difficulty selector */}
                       <select
                         value={difficulty}
                         onChange={(e) => {
@@ -1113,14 +1058,13 @@ export default function Home() {
                           setDifficulty(diff);
                           initPuzzle(diff, selectedTheme);
                         }}
-                        className="bg-[#181E30] border border-slate-700 focus:border-amber-400 rounded-lg px-2 py-1.5 text-xs font-bold text-white focus:outline-none cursor-pointer"
+                        className="bg-white/5 border border-white/10 rounded-xl px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-400/70 cursor-pointer"
                       >
-                        <option value="easy">Easy (3-4 steps)</option>
-                        <option value="medium">Medium (5-6 steps)</option>
-                        <option value="hard">Hard (7+ steps)</option>
+                        <option value="easy" className="bg-[#0B101E] text-white">Easy (3-4)</option>
+                        <option value="medium" className="bg-[#0B101E] text-white">Medium (5-6)</option>
+                        <option value="hard" className="bg-[#0B101E] text-white">Hard (7+)</option>
                       </select>
 
-                      {/* Theme selector */}
                       <select
                         value={selectedTheme || "all"}
                         onChange={(e) => {
@@ -1128,10 +1072,10 @@ export default function Home() {
                           setSelectedTheme(th);
                           initPuzzle(difficulty, th);
                         }}
-                        className="bg-[#181E30] border border-slate-700 focus:border-amber-400 rounded-lg px-2 py-1.5 text-xs font-bold text-white focus:outline-none cursor-pointer"
+                        className="bg-white/5 border border-white/10 rounded-xl px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-400/70 cursor-pointer"
                       >
                         {THEMES_LIST.map((theme) => (
-                          <option key={theme.id} value={theme.id}>
+                          <option key={theme.id} value={theme.id} className="bg-[#0B101E] text-white">
                             {theme.name}
                           </option>
                         ))}
@@ -1144,42 +1088,42 @@ export default function Home() {
           </div>
         </section>
 
-        {/* RIGHT COLUMN: HOW IT WORKS & LIVE EXAMPLE */}
+        {/* COLUMN 3: RIGHT HOW-IT-WORKS & EXAMPLE CARD (Height locked to exactly 450px) */}
         <aside className="col-span-12 lg:col-span-3">
-          <div className="bg-[#121624]/90 backdrop-blur-md border border-slate-800/80 rounded-2xl p-5 space-y-6 min-h-[560px] shadow-2xl">
+          <div className="bg-[#0B101E]/45 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.45)] lg:h-[450px] flex flex-col justify-between p-4 overflow-hidden">
             {/* Top Section (HOW IT WORKS) */}
-            <div className="space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
-                <Sparkles className="w-3.5 h-3.5" />
+            <div>
+              <div className="text-xs font-bold tracking-wider uppercase text-slate-200 mb-2.5 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                 <span>HOW IT WORKS</span>
               </div>
-              <div className="space-y-3">
-                {/* Step 1 */}
-                <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 rounded-full bg-[#1C2237] border border-slate-700 text-xs font-bold text-slate-300 flex items-center justify-center shrink-0 mt-0.5">
+              <div className="space-y-2.5 text-xs text-slate-300">
+                {/* 1 */}
+                <div className="flex items-center gap-2.5">
+                  <div className="w-5 h-5 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center shrink-0 text-slate-200">
                     1
                   </div>
-                  <p className="text-xs text-slate-300 leading-relaxed">
+                  <p className="text-xs text-slate-300 leading-tight">
                     Change one letter per move
                   </p>
                 </div>
 
-                {/* Step 2 */}
-                <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 rounded-full bg-[#1C2237] border border-slate-700 text-xs font-bold text-slate-300 flex items-center justify-center shrink-0 mt-0.5">
+                {/* 2 */}
+                <div className="flex items-center gap-2.5">
+                  <div className="w-5 h-5 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center shrink-0 text-slate-200">
                     2
                   </div>
-                  <p className="text-xs text-slate-300 leading-relaxed">
+                  <p className="text-xs text-slate-300 leading-tight">
                     Each intermediate word must be valid
                   </p>
                 </div>
 
-                {/* Step 3 */}
-                <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 rounded-full bg-[#1C2237] border border-slate-700 text-xs font-bold text-slate-300 flex items-center justify-center shrink-0 mt-0.5">
+                {/* 3 */}
+                <div className="flex items-center gap-2.5">
+                  <div className="w-5 h-5 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center shrink-0 text-slate-200">
                     3
                   </div>
-                  <p className="text-xs text-slate-300 leading-relaxed">
+                  <p className="text-xs text-slate-300 leading-tight">
                     Reach the target word in as few moves as possible
                   </p>
                 </div>
@@ -1187,35 +1131,33 @@ export default function Home() {
             </div>
 
             {/* Bottom Section (EXAMPLE) */}
-            <div className="space-y-3 pt-4 border-t border-slate-800/80">
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
-                <span>EXAMPLE LADDER</span>
-                <span className="text-[10px] text-amber-400/80 font-mono">3 steps</span>
+            <div>
+              <div className="text-xs font-bold tracking-wider uppercase text-slate-200 mb-2 pt-2 border-t border-white/10">
+                EXAMPLE
               </div>
 
-              {/* 4 vertically stacked word pills connected by tiny vertical line dots */}
-              <div className="flex flex-col items-center space-y-1.5 py-1">
-                {/* Word 1: COLD */}
-                <div className="w-full bg-[#1A2035] border border-slate-800 rounded-xl py-2.5 text-center font-mono text-xs font-bold tracking-widest text-slate-200 shadow-sm">
+              {/* 4 compact stacked word pills connected by tiny vertical connector dots */}
+              <div className="space-y-1.5">
+                <div className="bg-white/5 border border-white/10 rounded-lg py-1.5 text-center font-mono text-xs font-bold tracking-widest text-slate-200">
                   COLD
                 </div>
-                <div className="w-1 h-3 rounded-full bg-slate-700/80" />
-
-                {/* Word 2: CORD */}
-                <div className="w-full bg-[#1A2035] border border-slate-800 rounded-xl py-2.5 text-center font-mono text-xs font-bold tracking-widest text-slate-200 shadow-sm">
-                  C<span className="text-amber-400">O</span>RD
+                <div className="flex justify-center -my-0.5">
+                  <span className="w-1 h-1 rounded-full bg-slate-500" />
                 </div>
-                <div className="w-1 h-3 rounded-full bg-slate-700/80" />
-
-                {/* Word 3: CARD */}
-                <div className="w-full bg-[#1A2035] border border-slate-800 rounded-xl py-2.5 text-center font-mono text-xs font-bold tracking-widest text-slate-200 shadow-sm">
-                  C<span className="text-amber-400">A</span>RD
+                <div className="bg-white/5 border border-white/10 rounded-lg py-1.5 text-center font-mono text-xs font-bold tracking-widest text-slate-200">
+                  CORD
                 </div>
-                <div className="w-1 h-3 rounded-full bg-slate-700/80" />
-
-                {/* Word 4: WARD */}
-                <div className="w-full bg-amber-500/15 border border-amber-500/50 text-amber-400 rounded-xl py-2.5 text-center font-mono text-xs font-bold tracking-widest shadow-[0_0_15px_rgba(245,158,11,0.12)]">
-                  <span className="text-amber-300">W</span>ARD
+                <div className="flex justify-center -my-0.5">
+                  <span className="w-1 h-1 rounded-full bg-slate-500" />
+                </div>
+                <div className="bg-white/5 border border-white/10 rounded-lg py-1.5 text-center font-mono text-xs font-bold tracking-widest text-slate-200">
+                  CARD
+                </div>
+                <div className="flex justify-center -my-0.5">
+                  <span className="w-1 h-1 rounded-full bg-slate-500" />
+                </div>
+                <div className="bg-amber-500/20 border border-amber-400/60 text-amber-300 rounded-lg py-1.5 text-center font-mono text-xs font-bold tracking-widest">
+                  WARD
                 </div>
               </div>
             </div>
@@ -1224,7 +1166,7 @@ export default function Home() {
       </main>
 
       {/* FOOTER */}
-      <footer className="w-full border-t border-slate-800/80 py-3 text-center text-xs text-slate-500 bg-[#0B0E17]/80">
+      <footer className="relative z-10 w-full py-2.5 text-center text-[11px] text-slate-400 border-t border-white/10 bg-[#070A12]/40 backdrop-blur-sm">
         <p>Word Ladder PRO • BFS Pathfinding Engine • 100% Solvable Puzzles</p>
       </footer>
 

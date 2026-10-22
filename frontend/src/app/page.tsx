@@ -30,6 +30,7 @@ import { DefeatModal } from "@/components/DefeatModal";
 import { SolveModal } from "@/components/SolveModal";
 import { RulesModal } from "@/components/RulesModal";
 import { StatsModal, UserStats } from "@/components/StatsModal";
+import { Keyboard } from "@/components/Keyboard";
 
 import {
   checkBackendStatus,
@@ -100,12 +101,7 @@ export default function Home() {
   const [focusedIndex, setFocusedIndex] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [shakeInput, setShakeInput] = useState<boolean>(false);
-  const inputRefs = [
-    useRef<HTMLInputElement | null>(null),
-    useRef<HTMLInputElement | null>(null),
-    useRef<HTMLInputElement | null>(null),
-    useRef<HTMLInputElement | null>(null),
-  ];
+  const mobileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Game Condition State
   const [isWon, setIsWon] = useState<boolean>(false);
@@ -214,7 +210,7 @@ export default function Home() {
     setErrorMessage(null);
     setIsWon(false);
     setIsGameOver(false);
-    inputRefs[0]?.current?.focus();
+    mobileInputRef.current?.focus();
   };
 
   // Trigger error shake animation
@@ -225,136 +221,26 @@ export default function Home() {
     setTimeout(() => setShakeInput(false), 450);
   };
 
-  // Handle typing inside letter input boxes
-  const handleInputChange = (index: number, val: string) => {
-    const rawChar = val.replace(/[^a-zA-Z]/g, "").toUpperCase();
-    const char = rawChar ? rawChar.slice(-1) : "";
-    if (char) {
-      sounds.playKeystroke();
+  // Handle single character input (from physical keyboard, on-screen keyboard, or mobile)
+  const handleCharInput = useCallback((rawChar: string) => {
+    if (isWon || isGameOver || isHintOpen || isVictoryOpen || isDefeatOpen || isSolveOpen || isRulesOpen || isStatsOpen) {
+      return;
     }
+    const char = rawChar.toUpperCase();
+    if (!/^[A-Z]$/.test(char)) return;
+
+    sounds.playKeystroke();
     setErrorMessage(null);
+
     setCurrentInput((prev) => {
       const next = [...prev];
-      next[index] = char;
+      const idx = Math.max(0, Math.min(3, focusedIndex));
+      next[idx] = char;
       return next;
     });
 
-    if (char && index < 3) {
-      const nextIdx = index + 1;
-      setFocusedIndex(nextIdx);
-      inputRefs[nextIdx]?.current?.focus();
-      inputRefs[nextIdx]?.current?.select();
-    }
-  };
-
-  // Keyboard navigation & Enter key submit
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, index: number) => {
-    if (e.key === "Backspace") {
-      e.preventDefault();
-      sounds.playKeystroke();
-      if (!currentInput[index] && index > 0) {
-        const prevIdx = index - 1;
-        setFocusedIndex(prevIdx);
-        inputRefs[prevIdx]?.current?.focus();
-        inputRefs[prevIdx]?.current?.select();
-        setCurrentInput((prev) => {
-          const next = [...prev];
-          next[prevIdx] = "";
-          return next;
-        });
-      } else {
-        setCurrentInput((prev) => {
-          const next = [...prev];
-          next[index] = "";
-          return next;
-        });
-      }
-    } else if (e.key === "ArrowLeft" && index > 0) {
-      e.preventDefault();
-      setFocusedIndex(index - 1);
-      inputRefs[index - 1]?.current?.focus();
-      inputRefs[index - 1]?.current?.select();
-    } else if (e.key === "ArrowRight" && index < 3) {
-      e.preventDefault();
-      setFocusedIndex(index + 1);
-      inputRefs[index + 1]?.current?.focus();
-      inputRefs[index + 1]?.current?.select();
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      handleSubmitMove();
-    }
-  };
-
-  // Global physical keyboard capture (when NOT focused on an input element)
-  useEffect(() => {
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      const activeTag = document.activeElement?.tagName?.toLowerCase();
-      // If user is already focused on an input or textarea, let the input handle it directly
-      if (activeTag === "input" || activeTag === "textarea") {
-        return;
-      }
-      if (isWon || isGameOver || isHintOpen || isVictoryOpen || isDefeatOpen || isSolveOpen || isRulesOpen || isStatsOpen) {
-        return;
-      }
-
-      if (/^[a-zA-Z]$/.test(e.key)) {
-        e.preventDefault();
-        sounds.playKeystroke();
-        setErrorMessage(null);
-        const char = e.key.toUpperCase();
-        
-        let targetIdx = focusedIndex;
-        if (targetIdx < 0 || targetIdx > 3) targetIdx = 0;
-
-        setCurrentInput((prev) => {
-          const next = [...prev];
-          next[targetIdx] = char;
-          return next;
-        });
-
-        if (targetIdx < 3) {
-          const nextIdx = targetIdx + 1;
-          setFocusedIndex(nextIdx);
-          inputRefs[nextIdx]?.current?.focus();
-          inputRefs[nextIdx]?.current?.select();
-        } else {
-          inputRefs[targetIdx]?.current?.focus();
-        }
-      } else if (e.key === "Backspace") {
-        e.preventDefault();
-        sounds.playKeystroke();
-        setCurrentInput((prev) => {
-          const next = [...prev];
-          if (!next[focusedIndex] && focusedIndex > 0) {
-            next[focusedIndex - 1] = "";
-            setFocusedIndex(focusedIndex - 1);
-            inputRefs[focusedIndex - 1]?.current?.focus();
-          } else {
-            next[focusedIndex] = "";
-            inputRefs[focusedIndex]?.current?.focus();
-          }
-          return next;
-        });
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        handleSubmitMove();
-      } else if (e.key === "ArrowLeft" && focusedIndex > 0) {
-        e.preventDefault();
-        setFocusedIndex(focusedIndex - 1);
-        inputRefs[focusedIndex - 1]?.current?.focus();
-        inputRefs[focusedIndex - 1]?.current?.select();
-      } else if (e.key === "ArrowRight" && focusedIndex < 3) {
-        e.preventDefault();
-        setFocusedIndex(focusedIndex + 1);
-        inputRefs[focusedIndex + 1]?.current?.focus();
-        inputRefs[focusedIndex + 1]?.current?.select();
-      }
-    };
-
-    window.addEventListener("keydown", handleGlobalKeyDown);
-    return () => window.removeEventListener("keydown", handleGlobalKeyDown);
+    setFocusedIndex((prev) => (prev < 3 ? prev + 1 : 3));
   }, [
-    focusedIndex,
     isWon,
     isGameOver,
     isHintOpen,
@@ -363,14 +249,42 @@ export default function Home() {
     isSolveOpen,
     isRulesOpen,
     isStatsOpen,
-    currentInput,
-    path,
-    movesLeft,
-    targetWord,
+    focusedIndex,
+  ]);
+
+  // Handle backspacing a letter
+  const handleBackspaceInput = useCallback(() => {
+    if (isWon || isGameOver || isHintOpen || isVictoryOpen || isDefeatOpen || isSolveOpen || isRulesOpen || isStatsOpen) {
+      return;
+    }
+    sounds.playKeystroke();
+    setErrorMessage(null);
+
+    setCurrentInput((prev) => {
+      const next = [...prev];
+      const idx = Math.max(0, Math.min(3, focusedIndex));
+      if (next[idx]) {
+        next[idx] = "";
+      } else if (idx > 0) {
+        next[idx - 1] = "";
+        setFocusedIndex(idx - 1);
+      }
+      return next;
+    });
+  }, [
+    isWon,
+    isGameOver,
+    isHintOpen,
+    isVictoryOpen,
+    isDefeatOpen,
+    isSolveOpen,
+    isRulesOpen,
+    isStatsOpen,
+    focusedIndex,
   ]);
 
   // Handle submitting a move
-  const handleSubmitMove = async () => {
+  const handleSubmitMove = useCallback(async () => {
     if (isWon || isGameOver) return;
 
     const fullWord = currentInput.join("").trim().toUpperCase();
@@ -398,7 +312,7 @@ export default function Home() {
     setCurrentInput(["", "", "", ""]);
     setFocusedIndex(0);
     setErrorMessage(null);
-    inputRefs[0]?.current?.focus();
+    mobileInputRef.current?.focus();
 
     // Check Victory
     if (newWord.toUpperCase() === targetWord.toUpperCase()) {
@@ -432,7 +346,64 @@ export default function Home() {
       updateStats(false, false);
       setTimeout(() => setIsDefeatOpen(true), 400);
     }
-  };
+  }, [
+    isWon,
+    isGameOver,
+    currentInput,
+    path,
+    targetWord,
+    movesLeft,
+    estimatedSteps,
+    updateStats,
+    mode,
+    startWord,
+  ]);
+
+  // Global physical keyboard capture
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      const activeTag = document.activeElement?.tagName?.toLowerCase();
+      // If user is typing in a text input (e.g. custom start/target in sidebar/lobby), don't intercept
+      if (activeTag === "input" || activeTag === "textarea") {
+        return;
+      }
+      if (isWon || isGameOver || isHintOpen || isVictoryOpen || isDefeatOpen || isSolveOpen || isRulesOpen || isStatsOpen) {
+        return;
+      }
+
+      if (/^[a-zA-Z]$/.test(e.key)) {
+        e.preventDefault();
+        handleCharInput(e.key);
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        handleBackspaceInput();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        handleSubmitMove();
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setFocusedIndex((prev) => Math.max(0, prev - 1));
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setFocusedIndex((prev) => Math.min(3, prev + 1));
+      }
+    };
+
+    window.addEventListener("keydown", handleGlobalKeyDown);
+    return () => window.removeEventListener("keydown", handleGlobalKeyDown);
+  }, [
+    handleCharInput,
+    handleBackspaceInput,
+    handleSubmitMove,
+    isWon,
+    isGameOver,
+    isHintOpen,
+    isVictoryOpen,
+    isDefeatOpen,
+    isSolveOpen,
+    isRulesOpen,
+    isStatsOpen,
+  ]);
 
   // Generate a random valid 1-letter neighbor word for the active input
   const handleRandomValidWord = () => {
@@ -444,7 +415,7 @@ export default function Home() {
       setFocusedIndex(3);
       setErrorMessage(null);
       sounds.playKeystroke();
-      inputRefs[3]?.current?.focus();
+      mobileInputRef.current?.focus();
     } else {
       triggerError("No valid neighboring words found.");
     }
@@ -464,7 +435,7 @@ export default function Home() {
     if (word.length === 4) {
       setCurrentInput(word.toUpperCase().split(""));
       setFocusedIndex(3);
-      inputRefs[3]?.current?.focus();
+      mobileInputRef.current?.focus();
     }
   };
 
@@ -493,7 +464,7 @@ export default function Home() {
     setErrorMessage(null);
     setIsWon(false);
     setIsGameOver(false);
-    inputRefs[0]?.current?.focus();
+    mobileInputRef.current?.focus();
   };
 
   // Custom play handler
@@ -527,7 +498,7 @@ export default function Home() {
     setErrorMessage(null);
     setIsWon(false);
     setIsGameOver(false);
-    inputRefs[0]?.current?.focus();
+    mobileInputRef.current?.focus();
   };
 
   const handleResetStats = () => {
@@ -913,32 +884,28 @@ export default function Home() {
                 >
                   {[0, 1, 2, 3].map((index) => {
                     const isFocused = focusedIndex === index;
+                    const char = currentInput[index];
                     return (
-                      <input
+                      <button
                         key={index}
-                        ref={(el) => {
-                          inputRefs[index].current = el;
-                        }}
-                        type="text"
-                        maxLength={2}
-                        value={currentInput[index]}
-                        onChange={(e) => handleInputChange(index, e.target.value)}
-                        onKeyDown={(e) => handleKeyDown(e, index)}
-                        onClick={(e) => {
+                        type="button"
+                        onClick={() => {
                           setFocusedIndex(index);
-                          (e.target as HTMLInputElement).select();
+                          mobileInputRef.current?.focus();
                         }}
-                        onFocus={(e) => {
-                          setFocusedIndex(index);
-                          e.target.select();
-                        }}
-                        className={`w-13 h-14 rounded-xl bg-[#161F33]/80 text-xl font-mono font-bold text-white flex items-center justify-center text-center uppercase focus:outline-none transition-all cursor-text ${
+                        className={`w-13 h-14 rounded-xl bg-[#161F33]/80 text-xl font-mono font-bold text-white flex items-center justify-center text-center uppercase transition-all cursor-pointer select-none ${
                           isFocused
-                            ? "border-2 border-sky-400 shadow-[0_0_15px_rgba(56,189,248,0.35)]"
+                            ? "border-2 border-sky-400 shadow-[0_0_15px_rgba(56,189,248,0.35)] scale-105"
                             : "border border-white/15 hover:border-white/30"
                         }`}
-                        aria-label={`Letter ${index + 1}`}
-                      />
+                        aria-label={`Letter ${index + 1}: ${char || "empty"}`}
+                      >
+                        {char ? (
+                          <span>{char}</span>
+                        ) : (
+                          <span className="text-slate-600 font-bold">•</span>
+                        )}
+                      </button>
                     );
                   })}
                 </div>
@@ -954,6 +921,36 @@ export default function Home() {
                   <span>Random / Valid word</span>
                 </button>
               </div>
+
+              {/* Hidden input for mobile keyboard capture */}
+              <input
+                ref={mobileInputRef}
+                type="text"
+                inputMode="text"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="characters"
+                spellCheck="false"
+                value=""
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val) {
+                    handleCharInput(val.slice(-1));
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Backspace") {
+                    e.preventDefault();
+                    handleBackspaceInput();
+                  } else if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleSubmitMove();
+                  }
+                }}
+                className="sr-only opacity-0 absolute pointer-events-none w-0 h-0"
+                tabIndex={-1}
+                aria-hidden="true"
+              />
 
               {/* Error message */}
               {errorMessage && (
@@ -972,6 +969,14 @@ export default function Home() {
                 <span>Submit Move</span>
                 <span className="text-base">→</span>
               </button>
+
+              {/* On-Screen Virtual Keyboard */}
+              <Keyboard
+                onCharClick={handleCharInput}
+                onBackspace={handleBackspaceInput}
+                onEnter={handleSubmitMove}
+                disabled={isWon || isGameOver}
+              />
             </div>
 
             {/* 4. Bottom Inline Mode & Word Selector */}

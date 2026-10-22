@@ -345,6 +345,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     Start
                   </label>
                   <input
+                    id="custom-start"
                     type="text"
                     maxLength={4}
                     value={customStart}
@@ -358,6 +359,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     Target
                   </label>
                   <input
+                    id="custom-target"
                     type="text"
                     maxLength={4}
                     value={customTarget}

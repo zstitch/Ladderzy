@@ -227,51 +227,70 @@ export default function Home() {
 
   // Handle typing inside letter input boxes
   const handleInputChange = (index: number, val: string) => {
-    const char = val.slice(-1).toUpperCase();
-    sounds.playKeystroke();
+    const rawChar = val.replace(/[^a-zA-Z]/g, "").toUpperCase();
+    const char = rawChar ? rawChar.slice(-1) : "";
+    if (char) {
+      sounds.playKeystroke();
+    }
     setErrorMessage(null);
-    const nextInput = [...currentInput];
-    nextInput[index] = char;
-    setCurrentInput(nextInput);
+    setCurrentInput((prev) => {
+      const next = [...prev];
+      next[index] = char;
+      return next;
+    });
 
     if (char && index < 3) {
-      setFocusedIndex(index + 1);
-      inputRefs[index + 1]?.current?.focus();
+      const nextIdx = index + 1;
+      setFocusedIndex(nextIdx);
+      inputRefs[nextIdx]?.current?.focus();
+      inputRefs[nextIdx]?.current?.select();
     }
   };
 
   // Keyboard navigation & Enter key submit
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, index: number) => {
     if (e.key === "Backspace") {
+      e.preventDefault();
+      sounds.playKeystroke();
       if (!currentInput[index] && index > 0) {
-        setFocusedIndex(index - 1);
-        inputRefs[index - 1]?.current?.focus();
-        const nextInput = [...currentInput];
-        nextInput[index - 1] = "";
-        setCurrentInput(nextInput);
+        const prevIdx = index - 1;
+        setFocusedIndex(prevIdx);
+        inputRefs[prevIdx]?.current?.focus();
+        inputRefs[prevIdx]?.current?.select();
+        setCurrentInput((prev) => {
+          const next = [...prev];
+          next[prevIdx] = "";
+          return next;
+        });
       } else {
-        const nextInput = [...currentInput];
-        nextInput[index] = "";
-        setCurrentInput(nextInput);
+        setCurrentInput((prev) => {
+          const next = [...prev];
+          next[index] = "";
+          return next;
+        });
       }
     } else if (e.key === "ArrowLeft" && index > 0) {
+      e.preventDefault();
       setFocusedIndex(index - 1);
       inputRefs[index - 1]?.current?.focus();
+      inputRefs[index - 1]?.current?.select();
     } else if (e.key === "ArrowRight" && index < 3) {
+      e.preventDefault();
       setFocusedIndex(index + 1);
       inputRefs[index + 1]?.current?.focus();
+      inputRefs[index + 1]?.current?.select();
     } else if (e.key === "Enter") {
       e.preventDefault();
       handleSubmitMove();
     }
   };
 
-  // Global physical keyboard capture
+  // Global physical keyboard capture (when NOT focused on an input element)
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       const activeTag = document.activeElement?.tagName?.toLowerCase();
-      const activeId = (document.activeElement as HTMLElement)?.id;
-      if (activeTag === "input" && activeId?.startsWith("custom-")) {
+      // If user is already focused on an input or textarea, let the input handle it directly
+      if (activeTag === "input" || activeTag === "textarea") {
         return;
       }
       if (isWon || isGameOver || isHintOpen || isVictoryOpen || isDefeatOpen || isSolveOpen || isRulesOpen || isStatsOpen) {
@@ -279,20 +298,31 @@ export default function Home() {
       }
 
       if (/^[a-zA-Z]$/.test(e.key)) {
+        e.preventDefault();
         sounds.playKeystroke();
         setErrorMessage(null);
         const char = e.key.toUpperCase();
+        
+        let targetIdx = focusedIndex;
+        if (targetIdx < 0 || targetIdx > 3) targetIdx = 0;
+
         setCurrentInput((prev) => {
           const next = [...prev];
-          next[focusedIndex] = char;
+          next[targetIdx] = char;
           return next;
         });
-        if (focusedIndex < 3) {
-          const nextIdx = focusedIndex + 1;
+
+        if (targetIdx < 3) {
+          const nextIdx = targetIdx + 1;
           setFocusedIndex(nextIdx);
           inputRefs[nextIdx]?.current?.focus();
+          inputRefs[nextIdx]?.current?.select();
+        } else {
+          inputRefs[targetIdx]?.current?.focus();
         }
       } else if (e.key === "Backspace") {
+        e.preventDefault();
+        sounds.playKeystroke();
         setCurrentInput((prev) => {
           const next = [...prev];
           if (!next[focusedIndex] && focusedIndex > 0) {
@@ -301,11 +331,23 @@ export default function Home() {
             inputRefs[focusedIndex - 1]?.current?.focus();
           } else {
             next[focusedIndex] = "";
+            inputRefs[focusedIndex]?.current?.focus();
           }
           return next;
         });
       } else if (e.key === "Enter") {
+        e.preventDefault();
         handleSubmitMove();
+      } else if (e.key === "ArrowLeft" && focusedIndex > 0) {
+        e.preventDefault();
+        setFocusedIndex(focusedIndex - 1);
+        inputRefs[focusedIndex - 1]?.current?.focus();
+        inputRefs[focusedIndex - 1]?.current?.select();
+      } else if (e.key === "ArrowRight" && focusedIndex < 3) {
+        e.preventDefault();
+        setFocusedIndex(focusedIndex + 1);
+        inputRefs[focusedIndex + 1]?.current?.focus();
+        inputRefs[focusedIndex + 1]?.current?.select();
       }
     };
 
@@ -878,12 +920,18 @@ export default function Home() {
                           inputRefs[index].current = el;
                         }}
                         type="text"
-                        maxLength={1}
+                        maxLength={2}
                         value={currentInput[index]}
                         onChange={(e) => handleInputChange(index, e.target.value)}
                         onKeyDown={(e) => handleKeyDown(e, index)}
-                        onClick={() => setFocusedIndex(index)}
-                        onFocus={() => setFocusedIndex(index)}
+                        onClick={(e) => {
+                          setFocusedIndex(index);
+                          (e.target as HTMLInputElement).select();
+                        }}
+                        onFocus={(e) => {
+                          setFocusedIndex(index);
+                          e.target.select();
+                        }}
                         className={`w-13 h-14 rounded-xl bg-[#161F33]/80 text-xl font-mono font-bold text-white flex items-center justify-center text-center uppercase focus:outline-none transition-all cursor-text ${
                           isFocused
                             ? "border-2 border-sky-400 shadow-[0_0_15px_rgba(56,189,248,0.35)]"

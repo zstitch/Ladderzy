@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import confetti from "canvas-confetti";
-import { Trophy, Star, Sparkles, ArrowRight, Share2, Check, RefreshCw } from "lucide-react";
+import { Trophy, Star, Sparkles, ArrowRight, Share2, Check } from "lucide-react";
 
 interface VictoryModalProps {
   isOpen: boolean;
@@ -29,12 +29,12 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      // Launch celebratory confetti bursts
+      // Launch celebratory confetti bursts with gold accents
       confetti({
         particleCount: 80,
         spread: 70,
         origin: { y: 0.6 },
-        colors: ["#06b6d4", "#6366f1", "#f59e0b", "#10b981"],
+        colors: ["#f59e0b", "#fbbf24", "#38bdf8", "#10b981"],
       });
       const timer = setTimeout(() => {
         confetti({
@@ -68,39 +68,39 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-pop">
-      <div className="w-full max-w-md rounded-3xl bg-slate-900 border-2 border-emerald-500/50 shadow-2xl p-6 text-center text-slate-100 relative">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-pop">
+      <div className="w-full max-w-md rounded-3xl bg-[#0B101E]/95 backdrop-blur-2xl border border-amber-400/50 shadow-[0_20px_70px_rgba(0,0,0,0.9),0_0_40px_rgba(245,158,11,0.25)] p-6 text-center text-slate-100 relative">
         {/* Trophy Icon */}
-        <div className="mx-auto w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/30 mb-3 animate-bounce">
+        <div className="mx-auto w-16 h-16 rounded-2xl bg-gradient-to-br from-[#D99B38] via-[#F5B74F] to-[#D99B38] flex items-center justify-center shadow-lg shadow-amber-500/35 mb-3 animate-bounce">
           <Trophy className="w-9 h-9 text-slate-950" />
         </div>
 
-        <h2 className="text-2xl font-black text-white tracking-tight">
+        <h2 className="text-2xl font-black text-white tracking-wide">
           CONGRATULATIONS!
         </h2>
-        <p className="text-sm font-semibold text-emerald-400 mt-0.5">
-          You conquered the Word Ladder!
+        <p className="text-xs font-bold text-amber-400 mt-1 uppercase tracking-widest">
+          Word Ladder Solved!
         </p>
 
         {/* Star Rating */}
-        <div className="flex items-center justify-center gap-1.5 my-3">
+        <div className="flex items-center justify-center gap-1.5 my-3.5">
           {[1, 2, 3].map((star) => (
             <Star
               key={star}
               className={`w-7 h-7 transition-all ${
                 star <= starsCount
-                  ? "text-amber-400 fill-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)] scale-110"
+                  ? "text-amber-400 fill-amber-400 drop-shadow-[0_0_12px_rgba(251,191,36,0.7)] scale-110"
                   : "text-slate-700"
               }`}
             />
           ))}
         </div>
 
-        {/* Rating description matching python main.py */}
-        <div className="text-xs font-bold px-3 py-1.5 rounded-full inline-block bg-slate-800 text-slate-300 border border-slate-700 mb-4">
+        {/* Rating description */}
+        <div className="text-xs font-bold px-3 py-1.5 rounded-full inline-block bg-[#0F1629]/80 border border-amber-400/30 text-amber-300 mb-4 shadow-sm">
           {isOptimal ? (
-            <span className="text-amber-300 flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5" /> Optimal or better than {estimatedSteps} steps!
+            <span className="flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-amber-400" /> Optimal or better than {estimatedSteps} steps!
             </span>
           ) : (
             <span>Solved in {movesUsed} moves (Optimal: ~{estimatedSteps} steps)</span>
@@ -108,8 +108,8 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
         </div>
 
         {/* Solution Ladder Preview */}
-        <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 max-h-40 overflow-y-auto mb-5 text-left">
-          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
+        <div className="p-3.5 rounded-2xl bg-[#0F172A]/70 border border-white/10 max-h-40 overflow-y-auto mb-5 text-left shadow-inner">
+          <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
             Your Winning Path:
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -118,10 +118,10 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                 <span
                   className={`px-2.5 py-1 rounded-lg font-mono font-bold text-xs ${
                     idx === 0
-                      ? "bg-cyan-900/60 text-cyan-200 border border-cyan-500/50"
+                      ? "bg-sky-500/20 text-sky-200 border border-sky-400/40"
                       : idx === path.length - 1
-                      ? "bg-amber-900/60 text-amber-200 border border-amber-500/50"
-                      : "bg-slate-800 text-slate-200"
+                      ? "bg-amber-500/20 text-amber-200 border border-amber-400/40"
+                      : "bg-white/5 border border-white/10 text-slate-200"
                   }`}
                 >
                   {word}
@@ -135,10 +135,10 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
         </div>
 
         {/* Action Buttons */}
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-3">
           <button
             onClick={handleShare}
-            className="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 border border-slate-700 transition-all active:scale-95"
+            className="py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 hover:text-white font-bold text-xs flex items-center justify-center gap-1.5 border border-white/10 transition-all active:scale-95 cursor-pointer"
           >
             {copied ? (
               <>
@@ -147,7 +147,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
               </>
             ) : (
               <>
-                <Share2 className="w-4 h-4 text-cyan-400" />
+                <Share2 className="w-4 h-4 text-amber-400" />
                 <span>Share Path</span>
               </>
             )}
@@ -155,7 +155,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 
           <button
             onClick={onNextPuzzle}
-            className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-500 to-indigo-600 hover:from-emerald-400 hover:to-teal-500 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/25 transition-all hover:scale-102 active:scale-95"
+            className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#D99B38] via-[#E5A93C] to-[#D99B38] hover:brightness-110 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-amber-500/25 transition-all hover:scale-102 active:scale-95 cursor-pointer"
           >
             <span>Next Puzzle</span>
             <ArrowRight className="w-4 h-4" />

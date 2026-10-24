@@ -30,7 +30,6 @@ import { DefeatModal } from "@/components/DefeatModal";
 import { SolveModal } from "@/components/SolveModal";
 import { RulesModal } from "@/components/RulesModal";
 import { StatsModal, UserStats } from "@/components/StatsModal";
-import { Keyboard } from "@/components/Keyboard";
 
 import {
   checkBackendStatus,
@@ -969,14 +968,6 @@ export default function Home() {
                 <span>Submit Move</span>
                 <span className="text-base">→</span>
               </button>
-
-              {/* On-Screen Virtual Keyboard */}
-              <Keyboard
-                onCharClick={handleCharInput}
-                onBackspace={handleBackspaceInput}
-                onEnter={handleSubmitMove}
-                disabled={isWon || isGameOver}
-              />
             </div>
 
             {/* 4. Bottom Inline Mode & Word Selector */}

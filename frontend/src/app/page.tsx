@@ -16,7 +16,6 @@ import {
   Shuffle,
   Volume2,
   VolumeX,
-  Menu,
   Sun,
   Zap,
   CheckCircle2,
@@ -555,7 +554,7 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Right: 3 translucent icon buttons + Menu button */}
+          {/* Right: 3 translucent icon buttons */}
           <div className="flex items-center gap-2.5">
             <button
               onClick={() => {
@@ -586,14 +585,6 @@ export default function Home() {
               aria-label="Rules"
             >
               <HelpCircle className="w-4 h-4" />
-            </button>
-
-            <button
-              onClick={handleRestartRound}
-              className="px-4 py-2 rounded-xl bg-[#0F1526]/55 backdrop-blur-md border border-white/10 flex items-center gap-2 text-xs font-semibold text-slate-200 hover:border-amber-400/50 hover:text-white transition-colors cursor-pointer shadow-sm"
-            >
-              <Menu className="w-4 h-4 text-amber-400" />
-              <span>Menu</span>
             </button>
           </div>
         </div>

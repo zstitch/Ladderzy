@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { X, Check, Sparkles, BookOpen, ArrowRight } from "lucide-react";
+import { X, Sparkles, BookOpen, ArrowRight, Medal, Timer, Zap, Lightbulb } from "lucide-react";
 
 interface RulesModalProps {
   isOpen: boolean;
@@ -36,76 +36,86 @@ export const RulesModal: React.FC<RulesModalProps> = ({ isOpen, onClose }) => {
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Invented by Lewis Carroll in 1877
+              Speed + Efficiency Scoring Engine
             </p>
           </div>
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto space-y-4 pr-1 text-xs leading-relaxed text-slate-300">
-          {/* Objective Box */}
+        <div className="flex-1 overflow-y-auto space-y-4 pr-1 text-xs leading-relaxed text-slate-300 scrollbar-thin">
+          {/* HOW IT WORKS */}
           <div className="p-4 rounded-2xl bg-[#0F172A]/70 border border-white/10 shadow-inner">
-            <h4 className="font-bold text-white mb-1.5 flex items-center gap-2 text-sm">
+            <h4 className="font-bold text-white mb-2.5 flex items-center gap-2 text-sm uppercase tracking-wider text-amber-300">
               <Sparkles className="w-4 h-4 text-amber-400" />
-              <span>The Objective</span>
+              <span>HOW IT WORKS</span>
             </h4>
-            <p className="text-slate-300 leading-normal">
-              Transform the{" "}
-              <span className="text-sky-300 font-mono font-bold px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/30">
-                START WORD
-              </span>{" "}
-              into the{" "}
-              <span className="text-amber-300 font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/30">
-                TARGET WORD
-              </span>{" "}
-              by altering exactly one letter at a time within 10 moves!
+            <div className="space-y-2.5">
+              {[
+                { text: "Change one letter per move", detail: "Each word alters exactly 1 character from the previous word" },
+                { text: "Each intermediate word must be valid", detail: "Words must exist in our 1,851 common English dictionary" },
+                { text: "Reach the target in as few moves as possible", detail: "Plan your path efficiently toward the target word" },
+                { text: "Faster time + fewer steps = higher score", detail: "The clock starts on your first keypress" },
+                { text: "Using hints costs −200 pts each", detail: "AI hints give you the next optimal letter or word" },
+              ].map((item, i) => (
+                <div key={i} className="flex items-start gap-2.5">
+                  <div className="w-5 h-5 rounded-full bg-amber-500/15 border border-amber-400/30 text-[11px] font-bold flex items-center justify-center shrink-0 text-amber-400 mt-0.5 font-mono">
+                    {i + 1}
+                  </div>
+                  <div>
+                    <p className="text-xs text-white font-medium leading-tight">{item.text}</p>
+                    <p className="text-[10px] text-slate-400 leading-tight mt-0.5">{item.detail}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* SCORING FORMULA */}
+          <div className="p-4 rounded-2xl bg-[#0F172A]/60 border border-white/10">
+            <h4 className="font-bold text-white mb-2.5 flex items-center gap-2 text-sm uppercase tracking-wider text-amber-300">
+              <Medal className="w-4 h-4 text-amber-400" />
+              <span>SCORING ENGINE</span>
+            </h4>
+            <div className="space-y-1.5 text-[11px] font-mono bg-[#070A14]/70 rounded-xl p-3 border border-white/10">
+              <div className="flex justify-between items-center py-0.5">
+                <span className="text-slate-300 flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-sky-400" /> Base Score
+                </span>
+                <span className="text-white font-bold">1,000 pts</span>
+              </div>
+              <div className="flex justify-between items-center py-0.5">
+                <span className="text-slate-400 flex items-center gap-1.5">
+                  <span className="w-3.5 text-center text-rose-400 font-bold">−</span> Extra step beyond optimal
+                </span>
+                <span className="text-rose-400">−150 pts each</span>
+              </div>
+              <div className="flex justify-between items-center py-0.5">
+                <span className="text-slate-400 flex items-center gap-1.5">
+                  <Timer className="w-3.5 h-3.5 text-purple-400" /> Time taken
+                </span>
+                <span className="text-rose-400">−5 pts / second</span>
+              </div>
+              <div className="flex justify-between items-center py-0.5">
+                <span className="text-slate-400 flex items-center gap-1.5">
+                  <Lightbulb className="w-3.5 h-3.5 text-amber-400" /> AI Hint used
+                </span>
+                <span className="text-rose-400">−200 pts each</span>
+              </div>
+              <div className="flex justify-between items-center border-t border-white/10 pt-1.5 mt-1">
+                <span className="text-amber-300 font-bold">Minimum Score Floor</span>
+                <span className="text-amber-400 font-black">100 pts</span>
+              </div>
+            </div>
+            <p className="text-[10px] text-slate-400 mt-2 italic">
+              * Revealing the full solution gives 0 pts and does not record to leaderboard.
             </p>
           </div>
 
-          {/* Rules List */}
-          <div className="bg-[#0F172A]/50 border border-white/10 rounded-2xl p-4">
-            <h4 className="font-bold text-white mb-2.5 text-sm uppercase tracking-wider text-[11px] text-amber-400">
-              Core Game Rules
-            </h4>
-            <ul className="space-y-2.5">
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <span>
-                  <strong className="text-white">Change exactly one letter</strong> each move. (e.g. COLD ➔ CORD is valid; COLD ➔ CARD is invalid because 2 letters changed).
-                </span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <span>
-                  Every step must be a <strong className="text-white">valid 4-letter English word</strong> from the 1,851 common words dictionary.
-                </span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <span>
-                  You have a maximum of <strong className="text-white">10 moves</strong> to bridge the ladder.
-                </span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <span>
-                  <strong className="text-white">Invalid attempts do not penalize</strong> your move counter.
-                </span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <span>
-                  Asking for an <strong className="text-amber-400">AI Hint</strong> never consumes a move!
-                </span>
-              </li>
-            </ul>
-          </div>
-
-          {/* Example Walkthrough */}
+          {/* EXAMPLE WALKTHROUGH */}
           <div className="p-4 rounded-2xl bg-[#0F1629]/80 border border-amber-400/30 shadow-md">
             <div className="flex items-center justify-between mb-2.5">
-              <h4 className="text-xs font-bold text-amber-300 uppercase tracking-wider">
-                Example Walkthrough
+              <h4 className="text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
+                <span>EXAMPLE WALKTHROUGH</span>
               </h4>
               <span className="text-[10px] text-slate-400 font-mono">4 optimal steps</span>
             </div>

@@ -675,7 +675,7 @@ export default function Home() {
 
         {/* ═══ COLUMN 1: LEFT SIDEBAR ══════════════════════════════════════ */}
         <aside className="col-span-12 lg:col-span-3">
-          <div className="bg-[#0B101E]/45 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.45)] lg:h-[450px] flex flex-col justify-between p-4 overflow-hidden">
+          <div className="bg-[#0B101E]/45 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.45)] h-[460px] lg:h-[460px] flex flex-col justify-between p-4 overflow-hidden">
 
             {/* Nav Cards */}
             <div className="space-y-2 shrink-0">
@@ -722,69 +722,163 @@ export default function Home() {
               </button>
             </div>
 
-            {/* ── 🏆 LEADERBOARD CARD ──────────────────────────────── */}
-            <div className="flex-1 my-3 bg-[#070A14]/60 border border-white/10 rounded-xl flex flex-col overflow-hidden shadow-inner backdrop-blur-md">
-              {/* Header */}
-              <div className="flex items-center justify-between px-3 pt-3 pb-2 border-b border-white/10 shrink-0">
-                <div className="flex items-center gap-1.5">
-                  <Trophy className="w-3.5 h-3.5 text-amber-400 drop-shadow-[0_0_6px_rgba(245,158,11,0.6)]" />
-                  <span className="text-[10px] uppercase font-black tracking-wider text-amber-300" style={{ textShadow: "0 0 12px rgba(245,158,11,0.5)" }}>
-                    LEADERBOARD
+            {/* Middle Section: Dynamic based on Mode / Game state */}
+            {mode === "classic" ? (
+              <div className="flex-1 my-3 bg-[#070A14]/60 border border-white/10 rounded-xl p-3 flex flex-col overflow-hidden shadow-inner backdrop-blur-md">
+                <div className="flex items-center justify-between pb-2 border-b border-white/10 shrink-0">
+                  <div className="flex items-center gap-1.5">
+                    <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-slate-300">
+                      LEVEL SELECT
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono font-bold text-amber-400 bg-amber-500/10 border border-amber-400/30 px-1.5 py-0.5 rounded">
+                    15 Levels
                   </span>
                 </div>
-                <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-400 uppercase tracking-wider">
-                  GLOBAL
-                </span>
-              </div>
-
-              {/* Rows — scrollable, min-h-0 so flex-1 can shrink */}
-              <div className="flex-1 min-h-0 px-2 py-2 space-y-1.5 overflow-y-auto scrollbar-thin">
-                {leaderboardEntries.map((entry) => {
-                  const isPlayer = entry.isPlayer;
-                  const rankColors: Record<number, string> = {
-                    1: "border-amber-400/50 bg-amber-500/10",
-                    2: "border-sky-400/40 bg-sky-500/10",
-                    3: "border-orange-400/40 bg-orange-500/10",
-                  };
-                  const rowClass = isPlayer
-                    ? "border-amber-400/70 bg-amber-500/15 shadow-[0_0_8px_rgba(245,158,11,0.2)] animate-pulse-subtle"
-                    : rankColors[entry.rank] || "border-white/10 bg-white/5";
-
-                  return (
-                    <div
-                      key={entry.rank}
-                      className={`flex items-center justify-between rounded-lg px-2 py-1.5 border transition-all ${rowClass}`}
-                    >
-                      {/* Rank + Name */}
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <RankBadge rank={entry.rank} />
-                        <div className="min-w-0">
-                          <div className={`text-[11px] font-bold truncate leading-tight ${isPlayer ? "text-amber-300" : "text-slate-200"}`}>
-                            {entry.name}
-                            {isPlayer && <span className="ml-1 text-[9px] text-amber-400/70">(you)</span>}
-                          </div>
-                          <div className="text-[9px] text-slate-500 leading-tight font-mono">
-                            {entry.steps} steps • {formatTime(entry.timeSeconds)}
-                          </div>
+                <div className="flex-1 min-h-0 overflow-y-auto space-y-1 mt-2 pr-1 scrollbar-thin">
+                  {ALL_CLASSIC_LEVELS.map((lvl) => {
+                    const isCurrent = selectedLevelId === lvl.id && mode === "classic";
+                    const isDone = completedClassicGames[String(lvl.id)];
+                    return (
+                      <button
+                        key={lvl.id}
+                        onClick={() => handleSelectClassicGame(lvl.id)}
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-mono transition-all cursor-pointer ${
+                          isCurrent
+                            ? "bg-amber-500/20 border border-amber-400/60 text-amber-300 font-bold shadow-[0_0_8px_rgba(245,158,11,0.2)]"
+                            : isDone
+                            ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20"
+                            : "bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-bold text-slate-400">#{lvl.id}</span>
+                          <span className="font-bold tracking-wider">{lvl.start} ➔ {lvl.target}</span>
                         </div>
+                        <span className={`text-[9px] uppercase px-1.5 py-0.5 rounded font-sans ${
+                          lvl.difficulty === "easy"
+                            ? "text-emerald-400 bg-emerald-500/10"
+                            : lvl.difficulty === "medium"
+                            ? "text-sky-400 bg-sky-500/10"
+                            : "text-rose-400 bg-rose-500/10"
+                        }`}>
+                          {lvl.difficulty}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="flex-1 my-3 bg-[#070A14]/60 border border-white/10 rounded-xl p-3 flex flex-col justify-between overflow-hidden shadow-inner backdrop-blur-md">
+                {path.length > 1 ? (
+                  <div className="flex flex-col h-full justify-between">
+                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10 shrink-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse shadow-[0_0_6px_#f59e0b]" />
+                        <span className="text-[10px] uppercase font-bold tracking-wider text-slate-300">
+                          LIVE STEP HISTORY
+                        </span>
                       </div>
-                      {/* Score */}
-                      <div className={`text-[11px] font-black font-mono shrink-0 ml-1 ${entry.rank === 1 ? "text-amber-400" : isPlayer ? "text-amber-300" : "text-slate-300"}`}>
-                        {entry.score}<span className="text-[8px] font-normal text-slate-500 ml-0.5">pt</span>
+                      <span className="text-[10px] font-mono font-bold text-amber-400 bg-amber-500/10 border border-amber-400/30 px-1.5 py-0.5 rounded">
+                        {path.length - 1} steps
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5 overflow-y-auto max-h-[140px] pr-1 scrollbar-thin">
+                      {path.map((word, idx) => {
+                        const isStart = idx === 0;
+                        const isCurrent = idx === path.length - 1;
+                        return (
+                          <div
+                            key={idx}
+                            className={`flex items-center justify-between px-2.5 py-1 rounded-lg font-mono text-xs transition-all ${
+                              isCurrent
+                                ? "bg-amber-500/20 border border-amber-400/60 text-amber-300 font-bold shadow-[0_0_8px_rgba(245,158,11,0.2)]"
+                                : isStart
+                                ? "bg-sky-500/15 border border-sky-400/30 text-sky-300"
+                                : "bg-white/5 border border-white/10 text-slate-300"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] text-slate-400 font-sans">#{idx}</span>
+                              <span className="tracking-widest font-bold">{word}</span>
+                            </div>
+                            {isCurrent ? (
+                              <span className="text-[9px] font-sans font-bold uppercase text-amber-400 tracking-wider">
+                                Now
+                              </span>
+                            ) : isStart ? (
+                              <span className="text-[9px] font-sans text-sky-400 uppercase tracking-wider">
+                                Start
+                              </span>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] shrink-0 mt-1">
+                      <span className="text-slate-400 flex items-center gap-1">
+                        <Target className="w-3 h-3 text-amber-400" />
+                        Goal:
+                      </span>
+                      <span className="font-mono font-bold text-amber-400 tracking-wider">
+                        {targetWord}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col h-full justify-between">
+                    <div className="flex items-center justify-between pb-2 border-b border-white/10 shrink-0">
+                      <div className="flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                        <span className="text-[10px] uppercase font-bold tracking-wider text-slate-300">
+                          MISSION STATUS
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-mono font-bold text-sky-400 bg-sky-500/10 border border-sky-400/30 px-1.5 py-0.5 rounded">
+                        READY
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5 py-1">
+                      <div className="flex items-center justify-between text-xs bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5">
+                        <span className="text-slate-400 text-[11px]">Optimal Target</span>
+                        <span className="font-mono font-bold text-amber-400">~{estimatedSteps} steps</span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5">
+                        <span className="text-slate-400 text-[11px]">Win Streak</span>
+                        <span className="font-mono font-bold text-white flex items-center gap-1">
+                          {stats.currentStreak} <span className="text-amber-400">🔥</span>
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5">
+                        <span className="text-slate-400 text-[11px]">Difficulty</span>
+                        <span className="font-mono font-bold text-sky-400 uppercase">{difficulty}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5">
+                        <span className="text-slate-400 text-[11px]">Best Score</span>
+                        <span className="font-mono font-bold text-amber-400">
+                          {bestScore !== null ? `${bestScore} pts` : "---"}
+                        </span>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
 
-              {/* "Your best" footer */}
-              {bestScore !== null && (
-                <div className="px-3 pb-2 border-t border-white/10 pt-1.5 flex items-center justify-between shrink-0">
-                  <span className="text-[9px] text-slate-500 uppercase tracking-wider font-bold">Your best</span>
-                  <span className="text-[10px] font-mono font-black text-amber-400">{bestScore} pts</span>
-                </div>
-              )}
-            </div>
+                    <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] shrink-0">
+                      <span className="text-slate-400 flex items-center gap-1">
+                        <Target className="w-3 h-3 text-amber-400" />
+                        Target:
+                      </span>
+                      <span className="font-mono font-bold text-amber-400 tracking-wider">
+                        {targetWord}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Footer Quote */}
             <div className="border-t border-white/10 pt-3 px-2 flex items-center gap-2 shrink-0">
@@ -1193,67 +1287,78 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ═══ COLUMN 3: RIGHT SIDEBAR (How It Works) ══════════════════════ */}
+        {/* ═══ COLUMN 3: RIGHT SIDEBAR (Leaderboard) ════════════════════════ */}
         <aside className="col-span-12 lg:col-span-3">
-          <div className="bg-[#0B101E]/45 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.45)] lg:h-[450px] flex flex-col justify-between p-4 overflow-hidden">
-            {/* HOW IT WORKS */}
-            <div>
-              <div className="text-xs font-bold tracking-wider uppercase text-slate-200 mb-2.5 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                <span>HOW IT WORKS</span>
-              </div>
-              <div className="space-y-2.5 text-xs text-slate-300">
-                {[
-                  "Change one letter per move",
-                  "Each intermediate word must be valid",
-                  "Reach the target in as few moves as possible",
-                  "Faster time + fewer steps = higher score",
-                  "Using hints costs −200 pts each",
-                ].map((tip, i) => (
-                  <div key={i} className="flex items-center gap-2.5">
-                    <div className="w-5 h-5 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center shrink-0 text-slate-200">{i + 1}</div>
-                    <p className="text-xs text-slate-300 leading-tight">{tip}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
+          <div className="bg-[#0B101E]/45 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.45)] h-[460px] lg:h-[460px] flex flex-col justify-between p-4 overflow-hidden">
 
-            {/* Scoring Formula */}
-            <div>
-              <div className="text-xs font-bold tracking-wider uppercase text-slate-200 mb-2 pt-2 border-t border-white/10 flex items-center gap-1.5">
-                <Medal className="w-3.5 h-3.5 text-amber-400" />
-                <span>SCORING</span>
+            {/* ── 🏆 LEADERBOARD CARD ──────────────────────────────── */}
+            <div className="flex-1 flex flex-col overflow-hidden">
+              {/* Header */}
+              <div className="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
+                <div className="flex items-center gap-2">
+                  <Trophy className="w-4 h-4 text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.6)]" />
+                  <span className="text-xs uppercase font-black tracking-wider text-amber-300" style={{ textShadow: "0 0 12px rgba(245,158,11,0.5)" }}>
+                    LEADERBOARD
+                  </span>
+                </div>
+                <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-400 uppercase tracking-wider">
+                  GLOBAL
+                </span>
               </div>
-              <div className="space-y-1 text-[10px] text-slate-400 font-mono bg-[#0F172A]/60 rounded-xl p-2.5 border border-white/8">
-                <div className="flex justify-between"><span className="text-slate-300">Base</span><span className="text-white font-bold">1000 pts</span></div>
-                <div className="flex justify-between"><span>Extra step</span><span className="text-rose-400">−150 pts</span></div>
-                <div className="flex justify-between"><span>Per second</span><span className="text-rose-400">−5 pts</span></div>
-                <div className="flex justify-between"><span>Per hint</span><span className="text-rose-400">−200 pts</span></div>
-                <div className="flex justify-between border-t border-white/10 pt-1 mt-1"><span className="text-slate-300">Minimum</span><span className="text-amber-400 font-bold">100 pts</span></div>
-              </div>
-            </div>
 
-            {/* EXAMPLE */}
-            <div>
-              <div className="text-xs font-bold tracking-wider uppercase text-slate-200 mb-2 pt-2 border-t border-white/10">EXAMPLE</div>
-              <div className="space-y-1.5">
-                {["COLD", "CORD", "CARD", "WARD"].map((word, i, arr) => (
-                  <React.Fragment key={word}>
-                    <div className={`rounded-lg py-1.5 text-center font-mono text-xs font-bold tracking-widest ${
-                      i === arr.length - 1
-                        ? "bg-amber-500/20 border border-amber-400/60 text-amber-300"
-                        : "bg-white/5 border border-white/10 text-slate-200"
-                    }`}>
-                      {word}
-                    </div>
-                    {i < arr.length - 1 && (
-                      <div className="flex justify-center -my-0.5">
-                        <span className="w-1 h-1 rounded-full bg-slate-500" />
+              {/* Rows — scrollable, min-h-0 so flex-1 can shrink */}
+              <div className="flex-1 min-h-0 py-2.5 space-y-1.5 overflow-y-auto scrollbar-thin">
+                {leaderboardEntries.map((entry) => {
+                  const isPlayer = entry.isPlayer;
+                  const rankColors: Record<number, string> = {
+                    1: "border-amber-400/50 bg-amber-500/10",
+                    2: "border-sky-400/40 bg-sky-500/10",
+                    3: "border-orange-400/40 bg-orange-500/10",
+                  };
+                  const rowClass = isPlayer
+                    ? "border-amber-400/70 bg-amber-500/15 shadow-[0_0_8px_rgba(245,158,11,0.2)] animate-pulse-subtle"
+                    : rankColors[entry.rank] || "border-white/10 bg-white/5";
+
+                  return (
+                    <div
+                      key={entry.rank}
+                      className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 border transition-all ${rowClass}`}
+                    >
+                      {/* Rank + Name */}
+                      <div className="flex items-center gap-2 min-w-0">
+                        <RankBadge rank={entry.rank} />
+                        <div className="min-w-0">
+                          <div className={`text-[11px] font-bold truncate leading-tight ${isPlayer ? "text-amber-300" : "text-slate-200"}`}>
+                            {entry.name}
+                            {isPlayer && <span className="ml-1 text-[9px] text-amber-400/70">(you)</span>}
+                          </div>
+                          <div className="text-[9px] text-slate-500 leading-tight font-mono">
+                            {entry.steps} steps • {formatTime(entry.timeSeconds)}
+                          </div>
+                        </div>
                       </div>
-                    )}
-                  </React.Fragment>
-                ))}
+                      {/* Score */}
+                      <div className={`text-[11px] font-black font-mono shrink-0 ml-1 ${entry.rank === 1 ? "text-amber-400" : isPlayer ? "text-amber-300" : "text-slate-300"}`}>
+                        {entry.score}<span className="text-[8px] font-normal text-slate-500 ml-0.5">pt</span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
+
+              {/* "Your best" footer */}
+              {bestScore !== null && (
+                <div className="px-3 pb-2 border-t border-white/10 pt-2 flex items-center justify-between shrink-0">
+                  <span className="text-[9px] text-slate-500 uppercase tracking-wider font-bold">Your best</span>
+                  <span className="text-[10px] font-mono font-black text-amber-400">{bestScore} pts</span>
+                </div>
+              )}
+            </div>
+
+            {/* Footer Quote / Scoring Motto */}
+            <div className="border-t border-white/10 pt-3 px-2 flex items-center gap-2 shrink-0">
+              <Medal className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <p className="text-xs text-slate-400 italic">Speed + Efficiency = High Score</p>
             </div>
           </div>
         </aside>

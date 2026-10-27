@@ -104,6 +104,21 @@ body {
   animation: pulseGlow 2s infinite ease-in-out;
 }
 
+/* Pulse subtle for leaderboard player row */
+@keyframes pulseSubltle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.82; }
+}
+
+.animate-pulse-subtle {
+  animation: pulseSubltle 2.4s ease-in-out infinite;
+}
+
+/* Scrollbar thin utility */
+.scrollbar-thin {
+  scrollbar-width: thin;
+}
+
 /* Custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

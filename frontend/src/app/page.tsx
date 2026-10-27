@@ -16,16 +16,17 @@ import {
   Shuffle,
   Volume2,
   VolumeX,
-  Sun,
   Zap,
-  CheckCircle2,
-  Layers,
   Sparkles,
+  Layers,
+  Timer,
+  Medal,
+  Undo2,
+  AlertTriangle,
 } from "lucide-react";
 
 import { HintModal } from "@/components/HintModal";
 import { VictoryModal } from "@/components/VictoryModal";
-import { DefeatModal } from "@/components/DefeatModal";
 import { SolveModal } from "@/components/SolveModal";
 import { RulesModal } from "@/components/RulesModal";
 import { StatsModal, UserStats } from "@/components/StatsModal";
@@ -48,7 +49,64 @@ import {
 } from "@/lib/gameEngine";
 import { sounds } from "@/lib/soundEffects";
 
-const MAX_MOVES = 10;
+// ─── Scoring Constants ────────────────────────────────────────────────────────
+const BASE_SCORE = 1000;
+const EXTRA_STEP_PENALTY = 150;
+const TIME_PENALTY_PER_SEC = 5;
+const HINT_PENALTY = 200;
+const SCORE_FLOOR = 100;
+
+// ─── Leaderboard seed profiles ────────────────────────────────────────────────
+interface LeaderboardEntry {
+  rank: number;
+  name: string;
+  score: number;
+  steps: number;
+  timeSeconds: number;
+  isPlayer?: boolean;
+}
+
+const SEED_ENTRIES: Omit<LeaderboardEntry, "rank">[] = [
+  { name: "LexiMaster", score: 940, steps: 4, timeSeconds: 12 },
+  { name: "NovaSolve",  score: 870, steps: 4, timeSeconds: 28 },
+  { name: "Aryan",      score: 810, steps: 5, timeSeconds: 22 },
+  { name: "Zeynep",     score: 755, steps: 5, timeSeconds: 38 },
+  { name: "WordWizard", score: 690, steps: 6, timeSeconds: 45 },
+];
+
+function buildLeaderboard(playerScore: number | null, playerSteps: number, playerTime: number, playerName: string): LeaderboardEntry[] {
+  const entries: Omit<LeaderboardEntry, "rank">[] = [...SEED_ENTRIES];
+
+  if (playerScore !== null) {
+    // Insert player entry
+    entries.push({
+      name: playerName || "YOU",
+      score: playerScore,
+      steps: playerSteps,
+      timeSeconds: playerTime,
+      isPlayer: true,
+    });
+  }
+
+  // Sort by score descending, stable
+  entries.sort((a, b) => b.score - a.score);
+
+  // Take top 5
+  return entries.slice(0, 5).map((e, i) => ({ ...e, rank: i + 1 }));
+}
+
+// ─── Classic Levels ───────────────────────────────────────────────────────────
+const ALL_CLASSIC_LEVELS = [
+  ...PREDEFINED_GAMES.easy.slice(0, 5).map(([s, t], i) => ({
+    id: i + 1, start: s.toUpperCase(), target: t.toUpperCase(), difficulty: "easy" as const,
+  })),
+  ...PREDEFINED_GAMES.medium.slice(0, 5).map(([s, t], i) => ({
+    id: i + 6, start: s.toUpperCase(), target: t.toUpperCase(), difficulty: "medium" as const,
+  })),
+  ...PREDEFINED_GAMES.hard.slice(0, 5).map(([s, t], i) => ({
+    id: i + 11, start: s.toUpperCase(), target: t.toUpperCase(), difficulty: "hard" as const,
+  })),
+];
 
 const DEFAULT_STATS: UserStats = {
   played: 0,
@@ -58,77 +116,99 @@ const DEFAULT_STATS: UserStats = {
   optimalWins: 0,
 };
 
-// Flatten predefined games into 15 unique indexed levels
-const ALL_CLASSIC_LEVELS = [
-  ...PREDEFINED_GAMES.easy.slice(0, 5).map(([s, t], i) => ({
-    id: i + 1,
-    start: s.toUpperCase(),
-    target: t.toUpperCase(),
-    difficulty: "easy" as const,
-  })),
-  ...PREDEFINED_GAMES.medium.slice(0, 5).map(([s, t], i) => ({
-    id: i + 6,
-    start: s.toUpperCase(),
-    target: t.toUpperCase(),
-    difficulty: "medium" as const,
-  })),
-  ...PREDEFINED_GAMES.hard.slice(0, 5).map(([s, t], i) => ({
-    id: i + 11,
-    start: s.toUpperCase(),
-    target: t.toUpperCase(),
-    difficulty: "hard" as const,
-  })),
-];
+// ─── Scoring helper ───────────────────────────────────────────────────────────
+function computeScore(stepsTaken: number, optimalSteps: number, elapsedSeconds: number, hintsUsed: number, usedSolution: boolean): number {
+  if (usedSolution) return 0;
+  const extraStepPenalty = Math.max(0, stepsTaken - optimalSteps) * EXTRA_STEP_PENALTY;
+  const timePenalty = elapsedSeconds * TIME_PENALTY_PER_SEC;
+  const hintPenalty = hintsUsed * HINT_PENALTY;
+  return Math.max(SCORE_FLOOR, BASE_SCORE - extraStepPenalty - timePenalty - hintPenalty);
+}
+
+// ─── Rank badge helper ────────────────────────────────────────────────────────
+function RankBadge({ rank }: { rank: number }) {
+  if (rank === 1) return <span className="text-[11px] font-black text-amber-400 font-mono">#1</span>;
+  if (rank === 2) return <span className="text-[11px] font-black text-sky-300 font-mono">#2</span>;
+  if (rank === 3) return <span className="text-[11px] font-black text-orange-400 font-mono">#3</span>;
+  return <span className="text-[11px] font-bold text-slate-400 font-mono">#{rank}</span>;
+}
 
 export default function Home() {
-  // Mode & Configuration State
+  // ── Mode & Config ──────────────────────────────────────────────────────────
   const [mode, setMode] = useState<"random" | "classic" | "custom">("random");
   const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">("medium");
   const [selectedTheme, setSelectedTheme] = useState<string | null>(null);
   const [selectedLevelId, setSelectedLevelId] = useState<number>(1);
 
-  // Puzzle State
+  // ── Puzzle State ───────────────────────────────────────────────────────────
   const [startWord, setStartWord] = useState<string>("COLD");
   const [targetWord, setTargetWord] = useState<string>("WARM");
   const [estimatedSteps, setEstimatedSteps] = useState<number>(4);
   const [path, setPath] = useState<string[]>(["COLD"]);
-  const [movesLeft, setMovesLeft] = useState<number>(MAX_MOVES);
 
-  // Active Move Input State
+  // ── Input State ────────────────────────────────────────────────────────────
   const [currentInput, setCurrentInput] = useState<string[]>(["", "", "", ""]);
   const [focusedIndex, setFocusedIndex] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [shakeInput, setShakeInput] = useState<boolean>(false);
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Game Condition State
+  // ── Scoring / Timer State ──────────────────────────────────────────────────
+  const [timerActive, setTimerActive] = useState<boolean>(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+  const [hintsUsed, setHintsUsed] = useState<number>(0);
+  const [usedSolution, setUsedSolution] = useState<boolean>(false);
+  const [finalScore, setFinalScore] = useState<number | null>(null);
+  const [playerName] = useState<string>("YOU");
+  const [bestScore, setBestScore] = useState<number | null>(null);
+  const [bestSteps, setBestSteps] = useState<number>(0);
+  const [bestTime, setBestTime] = useState<number>(0);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // ── Game Condition ─────────────────────────────────────────────────────────
   const [isWon, setIsWon] = useState<boolean>(false);
   const [isGameOver, setIsGameOver] = useState<boolean>(false);
 
-  // Backend / Sound State
+  // ── Solution Confirm ───────────────────────────────────────────────────────
+  const [showSolveConfirm, setShowSolveConfirm] = useState<boolean>(false);
+
+  // ── Backend / Sound ────────────────────────────────────────────────────────
   const [backendConnected, setBackendConnected] = useState<boolean>(false);
   const [engineType, setEngineType] = useState<"python" | "typescript">("typescript");
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
 
-  // Custom Mode Inputs
+  // ── Custom Inputs ──────────────────────────────────────────────────────────
   const [customStart, setCustomStart] = useState<string>("LEAD");
   const [customTarget, setCustomTarget] = useState<string>("GOLD");
 
-  // Modals State
+  // ── Modals ─────────────────────────────────────────────────────────────────
   const [hintData, setHintData] = useState<HintResponse | null>(null);
   const [isHintOpen, setIsHintOpen] = useState<boolean>(false);
   const [isVictoryOpen, setIsVictoryOpen] = useState<boolean>(false);
-  const [isDefeatOpen, setIsDefeatOpen] = useState<boolean>(false);
   const [isSolveOpen, setIsSolveOpen] = useState<boolean>(false);
   const [solverResult, setSolverResult] = useState<SolverResult | null>(null);
   const [isRulesOpen, setIsRulesOpen] = useState<boolean>(false);
   const [isStatsOpen, setIsStatsOpen] = useState<boolean>(false);
 
-  // Persistence State
+  // ── Persistence ────────────────────────────────────────────────────────────
   const [stats, setStats] = useState<UserStats>(DEFAULT_STATS);
   const [completedClassicGames, setCompletedClassicGames] = useState<Record<string, boolean>>({});
 
-  // Check backend health & Load stats on mount
+  // ── Live score preview (ticks down) ───────────────────────────────────────
+  const stepsTaken = path.length - 1;
+  const liveScore = computeScore(stepsTaken, estimatedSteps, elapsedSeconds, hintsUsed, usedSolution);
+
+  // ── Leaderboard ────────────────────────────────────────────────────────────
+  const leaderboardEntries = buildLeaderboard(bestScore, bestSteps, bestTime, playerName);
+
+  // ── Format seconds → MM:SS ─────────────────────────────────────────────────
+  const formatTime = (secs: number) => {
+    const m = Math.floor(secs / 60).toString().padStart(2, "0");
+    const s = (secs % 60).toString().padStart(2, "0");
+    return `${m}:${s}`;
+  };
+
+  // ── Backend health check & load state ─────────────────────────────────────
   useEffect(() => {
     checkBackendStatus().then((res) => {
       setBackendConnected(res.connected);
@@ -142,13 +222,61 @@ export default function Home() {
 
         const savedClassic = localStorage.getItem("word_ladder_completed_classic");
         if (savedClassic) setCompletedClassicGames(JSON.parse(savedClassic));
+
+        const savedBestScore = localStorage.getItem("word_ladder_best_score");
+        if (savedBestScore) {
+          const parsed = JSON.parse(savedBestScore);
+          setBestScore(parsed.score ?? null);
+          setBestSteps(parsed.steps ?? 0);
+          setBestTime(parsed.time ?? 0);
+        }
       } catch {
-        // Fallback for private mode
+        // Private mode fallback
       }
     }
   }, []);
 
-  // Save stats helper
+  // ── Timer: start on first valid move, stop on win/gameover ────────────────
+  useEffect(() => {
+    if (timerActive && !isWon && !isGameOver) {
+      timerRef.current = setInterval(() => {
+        setElapsedSeconds((prev) => prev + 1);
+      }, 1000);
+    } else {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    }
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [timerActive, isWon, isGameOver]);
+
+  // ── Reset game state helper ────────────────────────────────────────────────
+  const resetGameState = useCallback((newStart: string) => {
+    setPath([newStart]);
+    setCurrentInput(["", "", "", ""]);
+    setFocusedIndex(0);
+    setErrorMessage(null);
+    setIsWon(false);
+    setIsGameOver(false);
+    setTimerActive(false);
+    setElapsedSeconds(0);
+    setHintsUsed(0);
+    setUsedSolution(false);
+    setFinalScore(null);
+    setShowSolveConfirm(false);
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  // ── Save stats helper ──────────────────────────────────────────────────────
   const updateStats = useCallback((wonGame: boolean, isOptimal: boolean) => {
     setStats((prev) => {
       const newPlayed = prev.played + 1;
@@ -175,43 +303,43 @@ export default function Home() {
     });
   }, []);
 
-  // Initialize a new puzzle
+  // ── Save best score to localStorage ───────────────────────────────────────
+  const saveBestScore = useCallback((score: number, steps: number, time: number) => {
+    setBestScore(score);
+    setBestSteps(steps);
+    setBestTime(time);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("word_ladder_best_score", JSON.stringify({ score, steps, time }));
+      } catch {}
+    }
+  }, []);
+
+  // ── Init Puzzle ────────────────────────────────────────────────────────────
   const initPuzzle = useCallback(
     async (diff: "easy" | "medium" | "hard", theme?: string | null) => {
       const puzzle = await fetchRandomPuzzle(diff, theme);
       setStartWord(puzzle.startWord);
       setTargetWord(puzzle.targetWord);
       setEstimatedSteps(puzzle.estimatedSteps);
-      setPath([puzzle.startWord]);
-      setMovesLeft(MAX_MOVES);
-      setCurrentInput(["", "", "", ""]);
-      setFocusedIndex(0);
-      setErrorMessage(null);
-      setIsWon(false);
-      setIsGameOver(false);
+      resetGameState(puzzle.startWord);
     },
-    []
+    [resetGameState]
   );
 
-  // Initialize on first load
+  // ── First load ─────────────────────────────────────────────────────────────
   useEffect(() => {
     initPuzzle("medium", null);
   }, [initPuzzle]);
 
-  // Restart current round back to start
+  // ── Restart round ──────────────────────────────────────────────────────────
   const handleRestartRound = () => {
     sounds.playKeystroke();
-    setPath([startWord]);
-    setMovesLeft(MAX_MOVES);
-    setCurrentInput(["", "", "", ""]);
-    setFocusedIndex(0);
-    setErrorMessage(null);
-    setIsWon(false);
-    setIsGameOver(false);
+    resetGameState(startWord);
     mobileInputRef.current?.focus();
   };
 
-  // Trigger error shake animation
+  // ── Error shake ────────────────────────────────────────────────────────────
   const triggerError = (msg: string) => {
     sounds.playInvalidMove();
     setErrorMessage(msg);
@@ -219,13 +347,14 @@ export default function Home() {
     setTimeout(() => setShakeInput(false), 450);
   };
 
-  // Handle single character input (from physical keyboard, on-screen keyboard, or mobile)
+  // ── Char input ─────────────────────────────────────────────────────────────
   const handleCharInput = useCallback((rawChar: string) => {
-    if (isWon || isGameOver || isHintOpen || isVictoryOpen || isDefeatOpen || isSolveOpen || isRulesOpen || isStatsOpen) {
-      return;
-    }
+    if (isWon || isGameOver || isHintOpen || isVictoryOpen || isSolveOpen || isRulesOpen || isStatsOpen) return;
     const char = rawChar.toUpperCase();
     if (!/^[A-Z]$/.test(char)) return;
+
+    // Start timer on first keypress
+    setTimerActive(true);
 
     sounds.playKeystroke();
     setErrorMessage(null);
@@ -238,23 +367,11 @@ export default function Home() {
     });
 
     setFocusedIndex((prev) => (prev < 3 ? prev + 1 : 3));
-  }, [
-    isWon,
-    isGameOver,
-    isHintOpen,
-    isVictoryOpen,
-    isDefeatOpen,
-    isSolveOpen,
-    isRulesOpen,
-    isStatsOpen,
-    focusedIndex,
-  ]);
+  }, [isWon, isGameOver, isHintOpen, isVictoryOpen, isSolveOpen, isRulesOpen, isStatsOpen, focusedIndex]);
 
-  // Handle backspacing a letter
+  // ── Backspace ──────────────────────────────────────────────────────────────
   const handleBackspaceInput = useCallback(() => {
-    if (isWon || isGameOver || isHintOpen || isVictoryOpen || isDefeatOpen || isSolveOpen || isRulesOpen || isStatsOpen) {
-      return;
-    }
+    if (isWon || isGameOver || isHintOpen || isVictoryOpen || isSolveOpen || isRulesOpen || isStatsOpen) return;
     sounds.playKeystroke();
     setErrorMessage(null);
 
@@ -269,19 +386,21 @@ export default function Home() {
       }
       return next;
     });
-  }, [
-    isWon,
-    isGameOver,
-    isHintOpen,
-    isVictoryOpen,
-    isDefeatOpen,
-    isSolveOpen,
-    isRulesOpen,
-    isStatsOpen,
-    focusedIndex,
-  ]);
+  }, [isWon, isGameOver, isHintOpen, isVictoryOpen, isSolveOpen, isRulesOpen, isStatsOpen, focusedIndex]);
 
-  // Handle submitting a move
+  // ── Undo last move ─────────────────────────────────────────────────────────
+  const handleUndo = useCallback(() => {
+    if (isWon || isGameOver || path.length <= 1) return;
+    sounds.playKeystroke();
+    const newPath = path.slice(0, -1);
+    setPath(newPath);
+    setCurrentInput(["", "", "", ""]);
+    setFocusedIndex(0);
+    setErrorMessage(null);
+    mobileInputRef.current?.focus();
+  }, [isWon, isGameOver, path]);
+
+  // ── Submit Move ────────────────────────────────────────────────────────────
   const handleSubmitMove = useCallback(async () => {
     if (isWon || isGameOver) return;
 
@@ -299,14 +418,15 @@ export default function Home() {
       return;
     }
 
+    // Start timer on first valid move
+    setTimerActive(true);
+
     // Valid move!
     sounds.playValidMove();
     const newWord = validation.word!;
     const newPath = [...path, newWord];
-    const newMovesLeft = movesLeft - 1;
 
     setPath(newPath);
-    setMovesLeft(newMovesLeft);
     setCurrentInput(["", "", "", ""]);
     setFocusedIndex(0);
     setErrorMessage(null);
@@ -315,10 +435,21 @@ export default function Home() {
     // Check Victory
     if (newWord.toUpperCase() === targetWord.toUpperCase()) {
       setIsWon(true);
+      setTimerActive(false);
       sounds.playVictory();
+
       const movesUsed = newPath.length - 1;
       const isOptimal = movesUsed <= estimatedSteps;
       updateStats(true, isOptimal);
+
+      // Compute final score
+      const score = computeScore(movesUsed, estimatedSteps, elapsedSeconds, hintsUsed, usedSolution);
+      setFinalScore(score);
+
+      // Update leaderboard best if new personal best
+      if (bestScore === null || score > bestScore) {
+        saveBestScore(score, movesUsed, elapsedSeconds);
+      }
 
       if (mode === "classic") {
         const key = `${startWord}_${targetWord}`;
@@ -337,37 +468,19 @@ export default function Home() {
       return;
     }
 
-    // Check Defeat (out of moves)
-    if (newMovesLeft <= 0) {
-      setIsGameOver(true);
-      sounds.playDefeat();
-      updateStats(false, false);
-      setTimeout(() => setIsDefeatOpen(true), 400);
-    }
+    // No defeat — game is open-ended now.
   }, [
-    isWon,
-    isGameOver,
-    currentInput,
-    path,
-    targetWord,
-    movesLeft,
-    estimatedSteps,
-    updateStats,
-    mode,
-    startWord,
+    isWon, isGameOver, currentInput, path, targetWord, estimatedSteps,
+    updateStats, mode, startWord, elapsedSeconds, hintsUsed, usedSolution,
+    bestScore, saveBestScore,
   ]);
 
-  // Global physical keyboard capture
+  // ── Global keyboard ────────────────────────────────────────────────────────
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       const activeTag = document.activeElement?.tagName?.toLowerCase();
-      // If user is typing in a text input (e.g. custom start/target in sidebar/lobby), don't intercept
-      if (activeTag === "input" || activeTag === "textarea") {
-        return;
-      }
-      if (isWon || isGameOver || isHintOpen || isVictoryOpen || isDefeatOpen || isSolveOpen || isRulesOpen || isStatsOpen) {
-        return;
-      }
+      if (activeTag === "input" || activeTag === "textarea") return;
+      if (isWon || isGameOver || isHintOpen || isVictoryOpen || isSolveOpen || isRulesOpen || isStatsOpen || showSolveConfirm) return;
 
       if (/^[a-zA-Z]$/.test(e.key)) {
         e.preventDefault();
@@ -390,21 +503,12 @@ export default function Home() {
     window.addEventListener("keydown", handleGlobalKeyDown);
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
   }, [
-    handleCharInput,
-    handleBackspaceInput,
-    handleSubmitMove,
-    isWon,
-    isGameOver,
-    isHintOpen,
-    isVictoryOpen,
-    isDefeatOpen,
-    isSolveOpen,
-    isRulesOpen,
-    isStatsOpen,
+    handleCharInput, handleBackspaceInput, handleSubmitMove,
+    isWon, isGameOver, isHintOpen, isVictoryOpen, isSolveOpen, isRulesOpen, isStatsOpen, showSolveConfirm,
   ]);
 
-  // Generate a random valid 1-letter neighbor word for the active input
-  const handleRandomValidWord = () => {
+  // ── Auto-Step (was "Random / Valid word") ─────────────────────────────────
+  const handleAutoStep = () => {
     const currentWord = path[path.length - 1];
     const neighbors = getWordNeighbors(currentWord);
     if (neighbors.length > 0) {
@@ -419,16 +523,17 @@ export default function Home() {
     }
   };
 
-  // Open Hint
+  // ── Hint ───────────────────────────────────────────────────────────────────
   const handleOpenHint = async () => {
     const currentWord = path[path.length - 1];
     sounds.playHint();
     const hint = await apiGetHint(currentWord, targetWord);
     setHintData(hint);
+    setHintsUsed((prev) => prev + 1);
     setIsHintOpen(true);
   };
 
-  // Autofill word from hint
+  // ── Apply word from hint ───────────────────────────────────────────────────
   const handleApplyWordFromHint = (word: string) => {
     if (word.length === 4) {
       setCurrentInput(word.toUpperCase().split(""));
@@ -437,15 +542,27 @@ export default function Home() {
     }
   };
 
-  // Open Optimal Solver
-  const handleOpenSolver = async () => {
+  // ── Solution (with confirmation gate) ─────────────────────────────────────
+  const handleSolutionClick = () => {
+    if (path.length === 1) {
+      // No moves yet — just open it (less destructive)
+      handleConfirmSolution();
+    } else {
+      setShowSolveConfirm(true);
+    }
+  };
+
+  const handleConfirmSolution = async () => {
+    setShowSolveConfirm(false);
+    setUsedSolution(true);
+    setFinalScore(0);
     sounds.playHint();
     const result = await apiSolvePuzzle(startWord, targetWord);
     setSolverResult(result);
     setIsSolveOpen(true);
   };
 
-  // Select a classic game from level list
+  // ── Classic game select ────────────────────────────────────────────────────
   const handleSelectClassicGame = (lvlId: number) => {
     const lvl = ALL_CLASSIC_LEVELS.find((l) => l.id === lvlId) || ALL_CLASSIC_LEVELS[0];
     const optPath = findShortestPathBFS(lvl.start, lvl.target);
@@ -455,113 +572,74 @@ export default function Home() {
     setTargetWord(lvl.target);
     setDifficulty(lvl.difficulty);
     setEstimatedSteps(optPath ? optPath.length - 1 : 4);
-    setPath([lvl.start]);
-    setMovesLeft(MAX_MOVES);
-    setCurrentInput(["", "", "", ""]);
-    setFocusedIndex(0);
-    setErrorMessage(null);
-    setIsWon(false);
-    setIsGameOver(false);
+    resetGameState(lvl.start);
     mobileInputRef.current?.focus();
   };
 
-  // Custom play handler
+  // ── Custom play ────────────────────────────────────────────────────────────
   const handlePlayCustom = () => {
     const start = customStart.toUpperCase().trim();
     const target = customTarget.toUpperCase().trim();
 
-    if (!isValidWord(start)) {
-      triggerError(`'${start}' is not in the dictionary.`);
-      return;
-    }
-    if (!isValidWord(target)) {
-      triggerError(`'${target}' is not in the dictionary.`);
-      return;
-    }
+    if (!isValidWord(start)) { triggerError(`'${start}' is not in the dictionary.`); return; }
+    if (!isValidWord(target)) { triggerError(`'${target}' is not in the dictionary.`); return; }
 
     const optPath = findShortestPathBFS(start, target);
-    if (!optPath) {
-      triggerError("No valid ladder exists between these words!");
-      return;
-    }
+    if (!optPath) { triggerError("No valid ladder exists between these words!"); return; }
 
     sounds.playValidMove();
     setStartWord(start);
     setTargetWord(target);
     setEstimatedSteps(optPath.length - 1);
-    setPath([start]);
-    setMovesLeft(MAX_MOVES);
-    setCurrentInput(["", "", "", ""]);
-    setFocusedIndex(0);
-    setErrorMessage(null);
-    setIsWon(false);
-    setIsGameOver(false);
+    setMode("custom");
+    resetGameState(start);
     mobileInputRef.current?.focus();
   };
 
   const handleResetStats = () => {
     setStats(DEFAULT_STATS);
     if (typeof window !== "undefined") {
-      try {
-        localStorage.removeItem("word_ladder_stats");
-      } catch {}
+      try { localStorage.removeItem("word_ladder_stats"); } catch {}
     }
   };
 
+  // ── Letter-match highlight check ───────────────────────────────────────────
+  const currentWord = path[path.length - 1];
+  const getLetterMatchStyle = (letterIndex: number) => {
+    if (currentWord[letterIndex] === targetWord[letterIndex]) {
+      return "border-amber-400/70 shadow-[0_0_10px_rgba(245,158,11,0.35)] bg-amber-500/10";
+    }
+    return "";
+  };
+
+  // ─── RENDER ────────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen w-full relative overflow-x-hidden text-slate-100 select-none bg-[url('/bg.png')] bg-cover bg-center bg-no-repeat bg-fixed flex flex-col justify-between">
-      {/* Subtle Atmospheric Overlay */}
+      {/* Atmospheric overlay */}
       <div className="fixed inset-0 bg-gradient-to-b from-[#070A12]/40 via-transparent to-[#070A12]/50 pointer-events-none z-0" />
 
-      {/* 2. TOP NAVIGATION BAR */}
+      {/* ── TOP NAV BAR ─────────────────────────────────────────────────── */}
       <header className="relative z-10 w-full">
         <div className="max-w-[1380px] mx-auto px-6 pt-4 pb-3 flex items-center justify-between">
-          {/* Left: Interlocking golden squares SVG + bold WORD LADDER + PRO badge */}
+          {/* Logo */}
           <div className="flex items-center gap-3">
             <div className="relative flex items-center justify-center">
-              <svg
-                className="w-7 h-7 text-amber-500 drop-shadow-[0_0_10px_rgba(245,158,11,0.45)]"
-                viewBox="0 0 28 28"
-                fill="none"
-              >
-                <rect
-                  x="2"
-                  y="2"
-                  width="14"
-                  height="14"
-                  rx="3.5"
-                  className="stroke-amber-400 fill-amber-500/25"
-                  strokeWidth="2.5"
-                />
-                <rect
-                  x="12"
-                  y="12"
-                  width="14"
-                  height="14"
-                  rx="3.5"
-                  className="stroke-amber-300 fill-amber-400/35"
-                  strokeWidth="2.5"
-                />
+              <svg className="w-7 h-7 text-amber-500 drop-shadow-[0_0_10px_rgba(245,158,11,0.45)]" viewBox="0 0 28 28" fill="none">
+                <rect x="2" y="2" width="14" height="14" rx="3.5" className="stroke-amber-400 fill-amber-500/25" strokeWidth="2.5" />
+                <rect x="12" y="12" width="14" height="14" rx="3.5" className="stroke-amber-300 fill-amber-400/35" strokeWidth="2.5" />
               </svg>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-lg font-black tracking-wider text-white drop-shadow-sm">
-                WORD LADDER
-              </span>
-              <span className="text-amber-400 border border-amber-400/50 bg-amber-500/10 text-[10px] px-2 py-0.5 rounded font-mono font-bold tracking-widest shadow-[0_0_12px_rgba(245,158,11,0.2)]">
-                PRO
-              </span>
+              <span className="text-lg font-black tracking-wider text-white drop-shadow-sm">WORD LADDER</span>
+              <span className="text-amber-400 border border-amber-400/50 bg-amber-500/10 text-[10px] px-2 py-0.5 rounded font-mono font-bold tracking-widest shadow-[0_0_12px_rgba(245,158,11,0.2)]">PRO</span>
             </div>
           </div>
 
-          {/* Right: 3 translucent icon buttons */}
+          {/* Right icon buttons */}
           <div className="flex items-center gap-2.5">
             <button
-              onClick={() => {
-                const next = !soundEnabled;
-                setSoundEnabled(next);
-                sounds.enabled = next;
-              }}
+              id="btn-sound-toggle"
+              onClick={() => { const next = !soundEnabled; setSoundEnabled(next); sounds.enabled = next; }}
               className="bg-[#0F1526]/55 backdrop-blur-md border border-white/10 rounded-xl p-2.5 text-slate-200 hover:border-amber-400/50 hover:text-amber-400 transition-colors cursor-pointer shadow-sm"
               title={soundEnabled ? "Mute Sound" : "Enable Sound"}
               aria-label="Toggle Sound"
@@ -570,6 +648,7 @@ export default function Home() {
             </button>
 
             <button
+              id="btn-stats-open"
               onClick={() => setIsStatsOpen(true)}
               className="bg-[#0F1526]/55 backdrop-blur-md border border-white/10 rounded-xl p-2.5 text-slate-200 hover:border-amber-400/50 hover:text-amber-400 transition-colors cursor-pointer shadow-sm"
               title="Statistics"
@@ -579,6 +658,7 @@ export default function Home() {
             </button>
 
             <button
+              id="btn-rules-open"
               onClick={() => setIsRulesOpen(true)}
               className="bg-[#0F1526]/55 backdrop-blur-md border border-white/10 rounded-xl p-2.5 text-slate-200 hover:border-amber-400/50 hover:text-amber-400 transition-colors cursor-pointer shadow-sm"
               title="Rules"
@@ -590,19 +670,18 @@ export default function Home() {
         </div>
       </header>
 
-      {/* 3. 3-COLUMN GRID WITH SHORTER, EQUAL-HEIGHT SIDEBARS */}
+      {/* ── 3-COLUMN GRID ─────────────────────────────────────────────────── */}
       <main className="relative z-10 max-w-[1380px] w-full mx-auto px-6 py-4 grid grid-cols-12 gap-6 items-start flex-1">
-        {/* COLUMN 1: LEFT NAVIGATION CARD (Height locked to exactly 450px) */}
+
+        {/* ═══ COLUMN 1: LEFT SIDEBAR ══════════════════════════════════════ */}
         <aside className="col-span-12 lg:col-span-3">
           <div className="bg-[#0B101E]/45 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.45)] lg:h-[450px] flex flex-col justify-between p-4 overflow-hidden">
-            {/* 1. Core Gameplay Views */}
+
+            {/* Nav Cards */}
             <div className="space-y-2 shrink-0">
-              {/* Play */}
               <button
-                onClick={() => {
-                  setMode("random");
-                  initPuzzle(difficulty, selectedTheme);
-                }}
+                id="nav-play"
+                onClick={() => { setMode("random"); initPuzzle(difficulty, selectedTheme); }}
                 className={`w-full text-left rounded-xl p-3 flex items-center justify-between transition-all cursor-pointer ${
                   mode === "random"
                     ? "bg-gradient-to-r from-amber-500/20 to-amber-500/5 border border-amber-400/60 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.12)]"
@@ -616,17 +695,12 @@ export default function Home() {
                     <div className="text-[11px] text-slate-400 mt-0.5">Solve word ladders</div>
                   </div>
                 </div>
-                {mode === "random" && (
-                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shadow-[0_0_6px_#f59e0b]" />
-                )}
+                {mode === "random" && <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shadow-[0_0_6px_#f59e0b]" />}
               </button>
 
-              {/* Levels */}
               <button
-                onClick={() => {
-                  setMode("classic");
-                  handleSelectClassicGame(selectedLevelId);
-                }}
+                id="nav-levels"
+                onClick={() => { setMode("classic"); handleSelectClassicGame(selectedLevelId); }}
                 className={`w-full text-left rounded-xl p-3 flex items-center justify-between transition-all cursor-pointer ${
                   mode === "classic"
                     ? "bg-gradient-to-r from-amber-500/20 to-amber-500/5 border border-amber-400/60 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.12)]"
@@ -643,347 +717,338 @@ export default function Home() {
                 {mode === "classic" ? (
                   <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shadow-[0_0_6px_#f59e0b]" />
                 ) : (
-                  <span className="text-[10px] font-mono text-slate-400 font-bold px-1.5 py-0.5 rounded bg-white/5">
-                    15
-                  </span>
+                  <span className="text-[10px] font-mono text-slate-400 font-bold px-1.5 py-0.5 rounded bg-white/5">15</span>
                 )}
               </button>
             </div>
 
-            {/* 2. Repurposed Space: Live Step History & Progression HUD */}
-            <div className="flex-1 my-3 bg-[#070A14]/60 border border-white/10 rounded-xl p-3 flex flex-col justify-between overflow-hidden shadow-inner backdrop-blur-md">
-              {path.length > 1 ? (
-                <div className="flex flex-col h-full justify-between">
-                  {/* Header */}
-                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10 shrink-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse shadow-[0_0_6px_#f59e0b]" />
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-slate-300">
-                        LIVE STEP HISTORY
-                      </span>
-                    </div>
-                    <span className="text-[10px] font-mono font-bold text-amber-400 bg-amber-500/10 border border-amber-400/30 px-1.5 py-0.5 rounded">
-                      {path.length - 1} / {MAX_MOVES}
-                    </span>
-                  </div>
-
-                  {/* Scrollable Step Ladder */}
-                  <div className="space-y-1.5 overflow-y-auto max-h-[140px] pr-1 scrollbar-thin">
-                    {path.map((word, idx) => {
-                      const isStart = idx === 0;
-                      const isCurrent = idx === path.length - 1;
-                      return (
-                        <div
-                          key={idx}
-                          className={`flex items-center justify-between px-2.5 py-1 rounded-lg font-mono text-xs transition-all ${
-                            isCurrent
-                              ? "bg-amber-500/20 border border-amber-400/60 text-amber-300 font-bold shadow-[0_0_8px_rgba(245,158,11,0.2)]"
-                              : isStart
-                              ? "bg-sky-500/15 border border-sky-400/30 text-sky-300"
-                              : "bg-white/5 border border-white/10 text-slate-300"
-                          }`}
-                        >
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] text-slate-400 font-sans">#{idx}</span>
-                            <span className="tracking-widest font-bold">{word}</span>
-                          </div>
-                          {isCurrent ? (
-                            <span className="text-[9px] font-sans font-bold uppercase text-amber-400 tracking-wider">
-                              Now
-                            </span>
-                          ) : isStart ? (
-                            <span className="text-[9px] font-sans text-sky-400 uppercase tracking-wider">
-                              Start
-                            </span>
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Target Preview Footer */}
-                  <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] shrink-0 mt-1">
-                    <span className="text-slate-400 flex items-center gap-1">
-                      <Target className="w-3 h-3 text-amber-400" />
-                      Goal:
-                    </span>
-                    <span className="font-mono font-bold text-amber-400 tracking-wider">
-                      {targetWord}
-                    </span>
-                  </div>
+            {/* ── 🏆 LEADERBOARD CARD ──────────────────────────────── */}
+            <div className="flex-1 my-3 bg-[#070A14]/60 border border-white/10 rounded-xl flex flex-col overflow-hidden shadow-inner backdrop-blur-md">
+              {/* Header */}
+              <div className="flex items-center justify-between px-3 pt-3 pb-2 border-b border-white/10 shrink-0">
+                <div className="flex items-center gap-1.5">
+                  <Trophy className="w-3.5 h-3.5 text-amber-400 drop-shadow-[0_0_6px_rgba(245,158,11,0.6)]" />
+                  <span className="text-[10px] uppercase font-black tracking-wider text-amber-300" style={{ textShadow: "0 0 12px rgba(245,158,11,0.5)" }}>
+                    LEADERBOARD
+                  </span>
                 </div>
-              ) : (
-                <div className="flex flex-col h-full justify-between">
-                  {/* Header */}
-                  <div className="flex items-center justify-between pb-2 border-b border-white/10 shrink-0">
-                    <div className="flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-slate-300">
-                        MISSION STATUS
-                      </span>
-                    </div>
-                    <span className="text-[10px] font-mono font-bold text-sky-400 bg-sky-500/10 border border-sky-400/30 px-1.5 py-0.5 rounded">
-                      READY
-                    </span>
-                  </div>
+                <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-400 uppercase tracking-wider">
+                  GLOBAL
+                </span>
+              </div>
 
-                  {/* Status Metrics */}
-                  <div className="space-y-1.5 py-1">
-                    <div className="flex items-center justify-between text-xs bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5">
-                      <span className="text-slate-400 text-[11px]">Optimal Target</span>
-                      <span className="font-mono font-bold text-amber-400">~{estimatedSteps} steps</span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5">
-                      <span className="text-slate-400 text-[11px]">Win Streak</span>
-                      <span className="font-mono font-bold text-white flex items-center gap-1">
-                        {stats.currentStreak} <span className="text-amber-400">🔥</span>
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5">
-                      <span className="text-slate-400 text-[11px]">Difficulty</span>
-                      <span className="font-mono font-bold text-sky-300 uppercase">{difficulty}</span>
-                    </div>
-                  </div>
+              {/* Rows */}
+              <div className="flex-1 px-2 py-2 space-y-1.5 overflow-hidden">
+                {leaderboardEntries.map((entry) => {
+                  const isPlayer = entry.isPlayer;
+                  const rankColors: Record<number, string> = {
+                    1: "border-amber-400/50 bg-amber-500/10",
+                    2: "border-sky-400/40 bg-sky-500/8",
+                    3: "border-orange-400/40 bg-orange-500/8",
+                  };
+                  const rowClass = isPlayer
+                    ? "border-amber-400/70 bg-amber-500/15 shadow-[0_0_8px_rgba(245,158,11,0.2)] animate-pulse-subtle"
+                    : rankColors[entry.rank] || "border-white/8 bg-white/4";
 
-                  {/* Motivational cue */}
-                  <div className="text-[11px] text-slate-400 text-center italic pt-1 border-t border-white/5 shrink-0">
-                    Change 1 letter in {startWord} to start
-                  </div>
+                  return (
+                    <div
+                      key={entry.rank}
+                      className={`flex items-center justify-between rounded-lg px-2 py-1.5 border transition-all ${rowClass}`}
+                    >
+                      {/* Rank + Name */}
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <RankBadge rank={entry.rank} />
+                        <div className="min-w-0">
+                          <div className={`text-[11px] font-bold truncate leading-tight ${isPlayer ? "text-amber-300" : "text-slate-200"}`}>
+                            {entry.name}
+                            {isPlayer && <span className="ml-1 text-[9px] text-amber-400/70">(you)</span>}
+                          </div>
+                          <div className="text-[9px] text-slate-500 leading-tight font-mono">
+                            {entry.steps}s • {formatTime(entry.timeSeconds)}
+                          </div>
+                        </div>
+                      </div>
+                      {/* Score */}
+                      <div className={`text-[11px] font-black font-mono shrink-0 ml-1 ${entry.rank === 1 ? "text-amber-400" : isPlayer ? "text-amber-300" : "text-slate-300"}`}>
+                        {entry.score}<span className="text-[8px] font-normal text-slate-500 ml-0.5">pt</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* "Your best" footer */}
+              {bestScore !== null && (
+                <div className="px-3 pb-2 border-t border-white/10 pt-1.5 flex items-center justify-between shrink-0">
+                  <span className="text-[9px] text-slate-500 uppercase tracking-wider font-bold">Your best</span>
+                  <span className="text-[10px] font-mono font-black text-amber-400">{bestScore} pts</span>
                 </div>
               )}
             </div>
 
-            {/* 3. Bottom Motivational Quote (Permanently Anchored) */}
+            {/* Footer Quote */}
             <div className="border-t border-white/10 pt-3 px-2 flex items-center gap-2 shrink-0">
-              <span className="text-amber-400 text-base font-serif font-black leading-none">“</span>
-              <p className="text-xs text-slate-400 italic">
-                Change one letter. Find the ladder.
-              </p>
+              <span className="text-amber-400 text-base font-serif font-black leading-none">"</span>
+              <p className="text-xs text-slate-400 italic">Change one letter. Find the ladder.</p>
             </div>
           </div>
         </aside>
 
-        {/* COLUMN 2: TALLER CENTER GAMEPLAY CABINET */}
+        {/* ═══ COLUMN 2: CENTER GAME BOARD ═════════════════════════════════ */}
         <section className="col-span-12 lg:col-span-6">
           <div className="bg-[#0B101E]/55 backdrop-blur-xl border border-amber-400/35 rounded-2xl shadow-[0_12px_45px_rgba(0,0,0,0.6),0_0_25px_rgba(245,158,11,0.08)] p-5 space-y-4">
-            {/* 1. Top HUD Bar */}
-            <div className="bg-[#0F1629]/60 border border-white/10 rounded-xl p-3 flex items-center justify-between shadow-inner">
-              {/* Left: Moves Left */}
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-amber-500/20 text-amber-400 border border-amber-400/40 flex items-center justify-center shadow-[0_0_10px_rgba(245,158,11,0.2)]">
-                  <Zap className="w-4 h-4 fill-amber-400/20" />
+
+            {/* ── TOP HUD BAR: STEPS / TIME / SCORE ─────────────────── */}
+            <div className="bg-[#0F1629]/60 border border-white/10 rounded-xl p-3 flex items-center justify-between shadow-inner gap-2">
+              {/* STEPS */}
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-sky-500/20 text-sky-400 border border-sky-400/40 flex items-center justify-center">
+                  <Zap className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-[9px] uppercase font-bold tracking-wider text-slate-400">
-                    MOVES LEFT
-                  </div>
+                  <div className="text-[9px] uppercase font-bold tracking-wider text-slate-400">STEPS</div>
                   <div className="text-xs font-black text-white font-mono">
-                    {movesLeft} <span className="text-slate-500 font-normal">/ {MAX_MOVES}</span>
+                    {stepsTaken} <span className="text-slate-500 font-normal text-[10px]">/ opt ~{estimatedSteps}</span>
                   </div>
                 </div>
               </div>
 
-              {/* Center: Optimal Target */}
-              <div className="flex items-center gap-3 px-3 border-x border-white/10">
-                <div className="text-center">
-                  <div className="text-[9px] uppercase font-bold tracking-wider text-slate-400">
-                    OPTIMAL TARGET
-                  </div>
-                  <div className="text-xs font-black text-amber-400 font-mono">
-                    ~{estimatedSteps} steps
+              {/* TIME */}
+              <div className="flex items-center gap-2 border-x border-white/10 px-3">
+                <div className="w-8 h-8 rounded-full bg-purple-500/20 text-purple-400 border border-purple-400/40 flex items-center justify-center">
+                  <Timer className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-[9px] uppercase font-bold tracking-wider text-slate-400">TIME</div>
+                  <div className={`text-xs font-black font-mono ${timerActive ? "text-white" : "text-slate-500"}`}>
+                    {formatTime(elapsedSeconds)}
                   </div>
                 </div>
               </div>
 
-              {/* Right: 3 Action Buttons */}
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={handleOpenHint}
-                  className="border border-amber-400/60 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
-                  title="Get an intelligent AI hint"
-                >
-                  <Lightbulb className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Hint</span>
-                </button>
+              {/* SCORE + Action Buttons */}
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 border-r border-white/10 pr-3 mr-1">
+                  <div className="w-8 h-8 rounded-full bg-amber-500/20 text-amber-400 border border-amber-400/40 flex items-center justify-center">
+                    <Medal className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-[9px] uppercase font-bold tracking-wider text-slate-400">SCORE</div>
+                    <div className="text-xs font-black text-amber-400 font-mono">
+                      {usedSolution ? "0" : liveScore} <span className="text-slate-500 font-normal text-[9px]">pts</span>
+                    </div>
+                  </div>
+                </div>
 
-                <button
-                  onClick={handleRestartRound}
-                  className="bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 hover:border-white/20 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
-                  title="Restart round"
-                >
-                  <RotateCcw className="w-3.5 h-3.5 text-slate-300" />
-                  <span className="hidden sm:inline">Restart</span>
-                </button>
+                {/* Action buttons */}
+                <div className="flex items-center gap-1.5">
+                  <button
+                    id="btn-hint"
+                    onClick={handleOpenHint}
+                    className="border border-amber-400/60 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
+                    title={`Get hint (−${HINT_PENALTY} pts)`}
+                  >
+                    <Lightbulb className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Hint</span>
+                  </button>
 
-                <button
-                  onClick={handleOpenSolver}
-                  className="bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 hover:border-white/20 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
-                  title="View full BFS optimal solution"
-                >
-                  <Eye className="w-3.5 h-3.5 text-slate-300" />
-                  <span className="hidden sm:inline">Solution</span>
-                </button>
+                  <button
+                    id="btn-restart"
+                    onClick={handleRestartRound}
+                    className="bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 hover:border-white/20 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
+                    title="Restart round"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-slate-300" />
+                    <span className="hidden sm:inline">Restart</span>
+                  </button>
+
+                  <button
+                    id="btn-solution"
+                    onClick={handleSolutionClick}
+                    className="bg-white/5 border border-white/10 text-slate-200 hover:bg-rose-500/10 hover:border-rose-400/40 hover:text-rose-300 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
+                    title="View full BFS solution (awards 0 pts)"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Solution</span>
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* 2. Start Word & Target Word Side-by-Side Showcase */}
+            {/* ── SOLUTION CONFIRM OVERLAY ───────────────────────────── */}
+            {showSolveConfirm && (
+              <div className="bg-rose-500/10 border border-rose-400/40 rounded-xl p-3.5 flex flex-col gap-3 animate-pop shadow-md">
+                <div className="flex items-center gap-2 text-rose-300">
+                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span className="text-xs font-bold">Viewing the solution awards <span className="text-rose-400">0 pts</span> and ends scoring.</span>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setShowSolveConfirm(false)}
+                    className="flex-1 py-2 rounded-xl bg-white/5 border border-white/10 text-slate-300 text-xs font-bold hover:bg-white/10 transition-all cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleConfirmSolution}
+                    className="flex-1 py-2 rounded-xl bg-rose-500/20 border border-rose-400/50 text-rose-300 text-xs font-bold hover:bg-rose-500/30 transition-all cursor-pointer"
+                  >
+                    Show Solution
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ── START / TARGET WORD SHOWCASE ──────────────────────── */}
             <div className="grid grid-cols-11 gap-3 items-center">
-              {/* Start Word Box */}
+              {/* Start Word */}
               <div className="col-span-5 bg-[#0F172A]/60 border border-sky-400/25 rounded-xl p-3.5 shadow-lg flex flex-col items-center">
                 <div className="w-full text-[10px] font-bold tracking-wider text-sky-400 uppercase mb-2.5 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
                     <Flag className="w-3 h-3" />
                     <span>START WORD</span>
                   </span>
-                  {path.length > 1 && (
-                    <span className="text-[9px] text-slate-400 font-normal">step 0</span>
-                  )}
+                  {path.length > 1 && <span className="text-[9px] text-slate-400 font-normal">step 0</span>}
                 </div>
                 <div className="flex items-center justify-center gap-1.5">
-                  {startWord
-                    .slice(0, 4)
-                    .split("")
-                    .map((char, i) => (
-                      <div
-                        key={i}
-                        className="w-11 h-13 rounded-xl bg-[#162238]/80 border border-sky-400/70 shadow-[0_0_12px_rgba(56,189,248,0.2)] text-white font-mono text-lg font-bold flex items-center justify-center transition-transform hover:scale-105"
-                      >
-                        {char}
-                      </div>
-                    ))}
+                  {startWord.slice(0, 4).split("").map((char, i) => (
+                    <div key={i} className="w-11 h-13 rounded-xl bg-[#162238]/80 border border-sky-400/70 shadow-[0_0_12px_rgba(56,189,248,0.2)] text-white font-mono text-lg font-bold flex items-center justify-center transition-transform hover:scale-105">
+                      {char}
+                    </div>
+                  ))}
                 </div>
               </div>
 
               {/* Center Arrow */}
               <div className="col-span-1 flex flex-col items-center justify-center">
-                <div
-                  className="w-8 h-8 rounded-full bg-white/5 border border-white/15 flex items-center justify-center text-slate-300 text-sm font-bold shadow-md hover:border-amber-400 transition-colors"
-                  title={`${estimatedSteps} optimal steps`}
-                >
+                <div className="w-8 h-8 rounded-full bg-white/5 border border-white/15 flex items-center justify-center text-slate-300 text-sm font-bold shadow-md hover:border-amber-400 transition-colors" title={`${estimatedSteps} optimal steps`}>
                   →
                 </div>
                 <div className="text-[11px] text-slate-400 text-center font-medium leading-tight whitespace-nowrap mt-1 hidden sm:block">
-                  ~{estimatedSteps} steps optimal
+                  ~{estimatedSteps} steps
                 </div>
               </div>
 
-              {/* Target Word Box */}
+              {/* Target Word */}
               <div className="col-span-5 bg-[#1C161D]/60 border border-amber-400/25 rounded-xl p-3.5 shadow-lg flex flex-col items-center">
-                <div className="w-full text-[10px] font-bold tracking-wider text-amber-400 uppercase mb-2.5 flex items-center justify-between">
+                <div className="w-full text-[10px] font-bold tracking-wider text-amber-400 uppercase mb-2.5 flex items-center">
                   <span className="flex items-center gap-1.5">
                     <Target className="w-3 h-3" />
                     <span>TARGET WORD (GOAL)</span>
                   </span>
                 </div>
                 <div className="flex items-center justify-center gap-1.5">
-                  {targetWord
-                    .slice(0, 4)
-                    .split("")
-                    .map((char, i) => (
-                      <div
-                        key={i}
-                        className="w-11 h-13 rounded-xl bg-[#2C2118]/80 border border-amber-400/70 shadow-[0_0_12px_rgba(245,158,11,0.2)] text-white font-mono text-lg font-bold flex items-center justify-center transition-transform hover:scale-105"
-                      >
-                        {char}
-                      </div>
-                    ))}
+                  {targetWord.slice(0, 4).split("").map((char, i) => (
+                    <div key={i} className="w-11 h-13 rounded-xl bg-[#2C2118]/80 border border-amber-400/70 shadow-[0_0_12px_rgba(245,158,11,0.2)] text-white font-mono text-lg font-bold flex items-center justify-center transition-transform hover:scale-105">
+                      {char}
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
 
-            {/* Path Breadcrumbs if user made moves */}
+            {/* ── LIVE LADDER TRAIL + UNDO ────────────────────────────── */}
             {path.length > 1 && (
-              <div className="bg-[#0F172A]/50 border border-white/10 rounded-xl px-3.5 py-2 flex items-center gap-2 overflow-x-auto text-xs text-slate-300">
-                <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider shrink-0">
-                  Current:
-                </span>
-                {path.map((w, idx) => (
-                  <React.Fragment key={idx}>
-                    <span
-                      className={`font-mono font-bold px-2 py-0.5 rounded ${
-                        idx === path.length - 1
-                          ? "bg-sky-500/20 text-sky-300 border border-sky-400/50"
-                          : idx === 0
-                          ? "text-slate-400"
-                          : "text-slate-300"
-                      }`}
-                    >
-                      {w}
-                    </span>
-                    {idx < path.length - 1 && <span className="text-slate-600">→</span>}
-                  </React.Fragment>
-                ))}
+              <div className="bg-[#0F172A]/50 border border-white/10 rounded-xl px-3.5 py-2.5">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse inline-block" />
+                    Your Ladder
+                  </span>
+                  <button
+                    id="btn-undo"
+                    onClick={handleUndo}
+                    disabled={isWon || isGameOver}
+                    className="flex items-center gap-1 text-[10px] font-bold text-sky-400 hover:text-sky-300 bg-sky-500/10 border border-sky-400/30 px-2 py-0.5 rounded-lg transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    title="Undo last move"
+                  >
+                    <Undo2 className="w-3 h-3" />
+                    Undo
+                  </button>
+                </div>
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs text-slate-300">
+                  {path.map((w, idx) => (
+                    <React.Fragment key={idx}>
+                      <span
+                        className={`font-mono font-bold px-2.5 py-1 rounded-lg whitespace-nowrap transition-all ${
+                          idx === path.length - 1
+                            ? "bg-sky-500/20 text-sky-300 border border-sky-400/50 shadow-[0_0_8px_rgba(56,189,248,0.2)]"
+                            : idx === 0
+                            ? "text-slate-400 bg-white/5 border border-white/10"
+                            : "text-slate-300 bg-white/5 border border-white/10"
+                        }`}
+                      >
+                        {w}
+                      </span>
+                      {idx < path.length - 1 && <ArrowRight className="w-3 h-3 text-slate-600 shrink-0" />}
+                    </React.Fragment>
+                  ))}
+                  <span className="text-slate-600 font-mono mx-1">→</span>
+                  <span className="font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300/70 border border-amber-400/30 border-dashed whitespace-nowrap">
+                    {targetWord}
+                  </span>
+                </div>
               </div>
             )}
 
-            {/* 3. Your Next Move Input Box */}
+            {/* ── YOUR NEXT MOVE INPUT BOX ────────────────────────────── */}
             <div className="bg-[#0F172A]/60 border border-white/10 rounded-xl p-4 space-y-3.5 shadow-md">
               {/* Header */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Pencil className="w-3.5 h-3.5 text-amber-400" />
-                  <span className="text-xs font-bold text-slate-200 tracking-wider uppercase">
-                    YOUR NEXT MOVE
-                  </span>
+                  <span className="text-xs font-bold text-slate-200 tracking-wider uppercase">YOUR NEXT MOVE</span>
                   {path.length > 1 && (
-                    <span className="text-xs text-sky-400 font-mono font-semibold">
-                      (from {path[path.length - 1]})
-                    </span>
+                    <span className="text-xs text-sky-400 font-mono font-semibold">(from {currentWord})</span>
                   )}
                 </div>
                 <div className="text-xs text-slate-400">
-                  Change 1 letter only • {movesLeft} moves left
+                  Change 1 letter only • Fewer steps &amp; faster = More pts
                 </div>
               </div>
 
-              {/* Input Row */}
+              {/* Input tiles */}
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-                <div
-                  className={`flex items-center justify-center gap-2.5 mx-auto ${
-                    shakeInput ? "animate-shake" : ""
-                  }`}
-                >
+                <div className={`flex items-center justify-center gap-2.5 mx-auto ${shakeInput ? "animate-shake" : ""}`}>
                   {[0, 1, 2, 3].map((index) => {
                     const isFocused = focusedIndex === index;
                     const char = currentInput[index];
+                    const matchStyle = getLetterMatchStyle(index);
                     return (
                       <button
                         key={index}
+                        id={`input-tile-${index}`}
                         type="button"
-                        onClick={() => {
-                          setFocusedIndex(index);
-                          mobileInputRef.current?.focus();
-                        }}
+                        onClick={() => { setFocusedIndex(index); mobileInputRef.current?.focus(); }}
                         className={`w-13 h-14 rounded-xl bg-[#161F33]/80 text-xl font-mono font-bold text-white flex items-center justify-center text-center uppercase transition-all cursor-pointer select-none ${
                           isFocused
                             ? "border-2 border-sky-400 shadow-[0_0_15px_rgba(56,189,248,0.35)] scale-105"
+                            : matchStyle
+                            ? `border-2 ${matchStyle}`
                             : "border border-white/15 hover:border-white/30"
                         }`}
                         aria-label={`Letter ${index + 1}: ${char || "empty"}`}
                       >
-                        {char ? (
-                          <span>{char}</span>
-                        ) : (
-                          <span className="text-slate-600 font-bold">•</span>
-                        )}
+                        {char ? <span>{char}</span> : <span className="text-slate-600 font-bold">•</span>}
                       </button>
                     );
                   })}
                 </div>
 
-                {/* Right-aligned Random / Valid word button */}
+                {/* Auto-Step button */}
                 <button
-                  onClick={handleRandomValidWord}
+                  id="btn-auto-step"
+                  onClick={handleAutoStep}
                   type="button"
                   className="bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-xs text-slate-200 hover:border-amber-400/50 hover:text-amber-300 transition-all cursor-pointer whitespace-nowrap font-medium flex items-center gap-1.5 shadow-sm"
-                  title="Generate a valid single-letter variation of current word"
+                  title="Fill input with a valid neighboring word (−200 pts if submitted)"
                 >
                   <Shuffle className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Random / Valid word</span>
+                  <span>Auto-Step (−200 pts)</span>
                 </button>
               </div>
 
-              {/* Hidden input for mobile keyboard capture */}
+              {/* Hidden mobile input */}
               <input
                 ref={mobileInputRef}
                 type="text"
@@ -993,20 +1058,10 @@ export default function Home() {
                 autoCapitalize="characters"
                 spellCheck="false"
                 value=""
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val) {
-                    handleCharInput(val.slice(-1));
-                  }
-                }}
+                onChange={(e) => { const val = e.target.value; if (val) handleCharInput(val.slice(-1)); }}
                 onKeyDown={(e) => {
-                  if (e.key === "Backspace") {
-                    e.preventDefault();
-                    handleBackspaceInput();
-                  } else if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleSubmitMove();
-                  }
+                  if (e.key === "Backspace") { e.preventDefault(); handleBackspaceInput(); }
+                  else if (e.key === "Enter") { e.preventDefault(); handleSubmitMove(); }
                 }}
                 className="sr-only opacity-0 absolute pointer-events-none w-0 h-0"
                 tabIndex={-1}
@@ -1023,6 +1078,7 @@ export default function Home() {
 
               {/* Submit Button */}
               <button
+                id="btn-submit-move"
                 onClick={handleSubmitMove}
                 type="button"
                 className="w-full py-3 rounded-xl bg-gradient-to-r from-[#D99B38] via-[#E5A93C] to-[#D99B38] hover:brightness-110 text-slate-950 font-bold text-sm tracking-wide shadow-lg cursor-pointer transition-all flex items-center justify-center gap-2"
@@ -1032,104 +1088,58 @@ export default function Home() {
               </button>
             </div>
 
-            {/* 4. Bottom Inline Mode & Word Selector */}
+            {/* ── BOTTOM: GAME MODE + CONTEXTUAL CONTROLS ────────────── */}
             <div className="grid grid-cols-12 gap-4 pt-2 border-t border-white/10">
-              {/* Left (col-span-6): GAME MODE */}
+              {/* Game Mode */}
               <div className="col-span-12 md:col-span-6 space-y-2">
                 <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5">
                   <Layers className="w-3 h-3 text-amber-400" />
                   <span>GAME MODE</span>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
-                  <button
-                    onClick={() => {
-                      setMode("random");
-                      initPuzzle(difficulty, selectedTheme);
-                    }}
-                    className={`p-2 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
-                      mode === "random"
-                        ? "border border-amber-400/70 bg-amber-500/15 text-amber-300 shadow-sm"
-                        : "bg-white/5 border border-white/10 text-slate-400 hover:text-slate-200"
-                    }`}
-                  >
-                    <span className="text-xs font-bold leading-tight">Random</span>
-                    <span className="text-[10px] text-slate-400 mt-0.5">Endless</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setMode("classic");
-                      handleSelectClassicGame(selectedLevelId);
-                    }}
-                    className={`p-2 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
-                      mode === "classic"
-                        ? "border border-amber-400/70 bg-amber-500/15 text-amber-300 shadow-sm"
-                        : "bg-white/5 border border-white/10 text-slate-400 hover:text-slate-200"
-                    }`}
-                  >
-                    <span className="text-xs font-bold leading-tight">Classic</span>
-                    <span className="text-[10px] text-slate-400 mt-0.5">15 Levels</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setMode("custom");
-                    }}
-                    className={`p-2 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
-                      mode === "custom"
-                        ? "border border-amber-400/70 bg-amber-500/15 text-amber-300 shadow-sm"
-                        : "bg-white/5 border border-white/10 text-slate-400 hover:text-slate-200"
-                    }`}
-                  >
-                    <span className="text-xs font-bold leading-tight">Custom</span>
-                    <span className="text-[10px] text-slate-400 mt-0.5">Solver</span>
-                  </button>
+                  {[
+                    { id: "random" as const, label: "Random", sub: "Endless", onClick: () => { setMode("random"); initPuzzle(difficulty, selectedTheme); } },
+                    { id: "classic" as const, label: "Classic", sub: "15 Levels", onClick: () => { setMode("classic"); handleSelectClassicGame(selectedLevelId); } },
+                    { id: "custom" as const, label: "Custom", sub: "Solver", onClick: () => setMode("custom") },
+                  ].map(({ id, label, sub, onClick }) => (
+                    <button
+                      key={id}
+                      id={`mode-${id}`}
+                      onClick={onClick}
+                      className={`p-2 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
+                        mode === id
+                          ? "border border-amber-400/70 bg-amber-500/15 text-amber-300 shadow-sm"
+                          : "bg-white/5 border border-white/10 text-slate-400 hover:text-slate-200"
+                      }`}
+                    >
+                      <span className="text-xs font-bold leading-tight">{label}</span>
+                      <span className="text-[10px] text-slate-400 mt-0.5">{sub}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              {/* Right (col-span-6): Contextual Controls */}
+              {/* Contextual Controls */}
               <div className="col-span-12 md:col-span-6 space-y-2">
                 {mode === "custom" ? (
                   <div>
                     <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
-                      <span>START & TARGET WORDS</span>
-                      <button
-                        onClick={handlePlayCustom}
-                        className="text-amber-400 hover:underline font-bold text-[10px] cursor-pointer"
-                      >
-                        Play →
-                      </button>
+                      <span>START &amp; TARGET WORDS</span>
+                      <button onClick={handlePlayCustom} className="text-amber-400 hover:underline font-bold text-[10px] cursor-pointer">Play →</button>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <input
-                        id="custom-start"
-                        type="text"
-                        maxLength={4}
-                        value={customStart}
-                        onChange={(e) => setCustomStart(e.target.value.toUpperCase())}
-                        placeholder="Start: LEAD"
-                        className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase text-white focus:outline-none focus:border-amber-400/70"
-                      />
-                      <input
-                        id="custom-target"
-                        type="text"
-                        maxLength={4}
-                        value={customTarget}
-                        onChange={(e) => setCustomTarget(e.target.value.toUpperCase())}
-                        placeholder="Target: GOLD"
-                        className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase text-white focus:outline-none focus:border-amber-400/70"
-                      />
+                      <input id="custom-start" type="text" maxLength={4} value={customStart} onChange={(e) => setCustomStart(e.target.value.toUpperCase())} placeholder="Start: LEAD" className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase text-white focus:outline-none focus:border-amber-400/70" />
+                      <input id="custom-target" type="text" maxLength={4} value={customTarget} onChange={(e) => setCustomTarget(e.target.value.toUpperCase())} placeholder="Target: GOLD" className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase text-white focus:outline-none focus:border-amber-400/70" />
                     </div>
                   </div>
                 ) : mode === "classic" ? (
                   <div>
                     <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
                       <span>SELECT LEVEL (1-15)</span>
-                      <span className="text-amber-400 text-[10px] font-mono">
-                        Level {selectedLevelId}
-                      </span>
+                      <span className="text-amber-400 text-[10px] font-mono">Level {selectedLevelId}</span>
                     </div>
                     <select
+                      id="classic-level-select"
                       value={selectedLevelId}
                       onChange={(e) => handleSelectClassicGame(Number(e.target.value))}
                       className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-bold text-white focus:outline-none focus:border-amber-400/70 cursor-pointer"
@@ -1138,8 +1148,7 @@ export default function Home() {
                         const isDone = completedClassicGames[`${lvl.start}_${lvl.target}`];
                         return (
                           <option key={lvl.id} value={lvl.id} className="bg-[#0B101E] text-white">
-                            Level {lvl.id}: {lvl.start} → {lvl.target} ({lvl.difficulty}){" "}
-                            {isDone ? "✓" : ""}
+                            Level {lvl.id}: {lvl.start} → {lvl.target} ({lvl.difficulty}) {isDone ? "✓" : ""}
                           </option>
                         );
                       })}
@@ -1148,16 +1157,12 @@ export default function Home() {
                 ) : (
                   <div>
                     <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
-                      <span>DIFFICULTY & THEME</span>
-                      <button
-                        onClick={() => initPuzzle(difficulty, selectedTheme)}
-                        className="text-amber-400 hover:underline font-bold text-[10px] cursor-pointer"
-                      >
-                        New ↺
-                      </button>
+                      <span>DIFFICULTY &amp; THEME</span>
+                      <button onClick={() => initPuzzle(difficulty, selectedTheme)} className="text-amber-400 hover:underline font-bold text-[10px] cursor-pointer">New ↺</button>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <select
+                        id="difficulty-select"
                         value={difficulty}
                         onChange={(e) => {
                           const diff = e.target.value as "easy" | "medium" | "hard";
@@ -1166,24 +1171,18 @@ export default function Home() {
                         }}
                         className="bg-white/5 border border-white/10 rounded-xl px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-400/70 cursor-pointer"
                       >
-                        <option value="easy" className="bg-[#0B101E] text-white">Easy (3-4)</option>
-                        <option value="medium" className="bg-[#0B101E] text-white">Medium (5-6)</option>
-                        <option value="hard" className="bg-[#0B101E] text-white">Hard (7+)</option>
+                        <option value="easy" className="bg-[#0B101E] text-white">Easy (3-4 steps)</option>
+                        <option value="medium" className="bg-[#0B101E] text-white">Medium (5-6 steps)</option>
+                        <option value="hard" className="bg-[#0B101E] text-white">Hard (7+ steps)</option>
                       </select>
-
                       <select
+                        id="theme-select"
                         value={selectedTheme || "all"}
-                        onChange={(e) => {
-                          const th = e.target.value === "all" ? null : e.target.value;
-                          setSelectedTheme(th);
-                          initPuzzle(difficulty, th);
-                        }}
+                        onChange={(e) => { const th = e.target.value === "all" ? null : e.target.value; setSelectedTheme(th); initPuzzle(difficulty, th); }}
                         className="bg-white/5 border border-white/10 rounded-xl px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-400/70 cursor-pointer"
                       >
                         {THEMES_LIST.map((theme) => (
-                          <option key={theme.id} value={theme.id} className="bg-[#0B101E] text-white">
-                            {theme.name}
-                          </option>
+                          <option key={theme.id} value={theme.id} className="bg-[#0B101E] text-white">{theme.name}</option>
                         ))}
                       </select>
                     </div>
@@ -1194,89 +1193,78 @@ export default function Home() {
           </div>
         </section>
 
-        {/* COLUMN 3: RIGHT HOW-IT-WORKS & EXAMPLE CARD (Height locked to exactly 450px) */}
+        {/* ═══ COLUMN 3: RIGHT SIDEBAR (How It Works) ══════════════════════ */}
         <aside className="col-span-12 lg:col-span-3">
           <div className="bg-[#0B101E]/45 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.45)] lg:h-[450px] flex flex-col justify-between p-4 overflow-hidden">
-            {/* Top Section (HOW IT WORKS) */}
+            {/* HOW IT WORKS */}
             <div>
               <div className="text-xs font-bold tracking-wider uppercase text-slate-200 mb-2.5 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                 <span>HOW IT WORKS</span>
               </div>
               <div className="space-y-2.5 text-xs text-slate-300">
-                {/* 1 */}
-                <div className="flex items-center gap-2.5">
-                  <div className="w-5 h-5 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center shrink-0 text-slate-200">
-                    1
+                {[
+                  "Change one letter per move",
+                  "Each intermediate word must be valid",
+                  "Reach the target in as few moves as possible",
+                  "Faster time + fewer steps = higher score",
+                  "Using hints costs −200 pts each",
+                ].map((tip, i) => (
+                  <div key={i} className="flex items-center gap-2.5">
+                    <div className="w-5 h-5 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center shrink-0 text-slate-200">{i + 1}</div>
+                    <p className="text-xs text-slate-300 leading-tight">{tip}</p>
                   </div>
-                  <p className="text-xs text-slate-300 leading-tight">
-                    Change one letter per move
-                  </p>
-                </div>
-
-                {/* 2 */}
-                <div className="flex items-center gap-2.5">
-                  <div className="w-5 h-5 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center shrink-0 text-slate-200">
-                    2
-                  </div>
-                  <p className="text-xs text-slate-300 leading-tight">
-                    Each intermediate word must be valid
-                  </p>
-                </div>
-
-                {/* 3 */}
-                <div className="flex items-center gap-2.5">
-                  <div className="w-5 h-5 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center shrink-0 text-slate-200">
-                    3
-                  </div>
-                  <p className="text-xs text-slate-300 leading-tight">
-                    Reach the target word in as few moves as possible
-                  </p>
-                </div>
+                ))}
               </div>
             </div>
 
-            {/* Bottom Section (EXAMPLE) */}
+            {/* Scoring Formula */}
             <div>
-              <div className="text-xs font-bold tracking-wider uppercase text-slate-200 mb-2 pt-2 border-t border-white/10">
-                EXAMPLE
+              <div className="text-xs font-bold tracking-wider uppercase text-slate-200 mb-2 pt-2 border-t border-white/10 flex items-center gap-1.5">
+                <Medal className="w-3.5 h-3.5 text-amber-400" />
+                <span>SCORING</span>
               </div>
+              <div className="space-y-1 text-[10px] text-slate-400 font-mono bg-[#0F172A]/60 rounded-xl p-2.5 border border-white/8">
+                <div className="flex justify-between"><span className="text-slate-300">Base</span><span className="text-white font-bold">1000 pts</span></div>
+                <div className="flex justify-between"><span>Extra step</span><span className="text-rose-400">−150 pts</span></div>
+                <div className="flex justify-between"><span>Per second</span><span className="text-rose-400">−5 pts</span></div>
+                <div className="flex justify-between"><span>Per hint</span><span className="text-rose-400">−200 pts</span></div>
+                <div className="flex justify-between border-t border-white/10 pt-1 mt-1"><span className="text-slate-300">Minimum</span><span className="text-amber-400 font-bold">100 pts</span></div>
+              </div>
+            </div>
 
-              {/* 4 compact stacked word pills connected by tiny vertical connector dots */}
+            {/* EXAMPLE */}
+            <div>
+              <div className="text-xs font-bold tracking-wider uppercase text-slate-200 mb-2 pt-2 border-t border-white/10">EXAMPLE</div>
               <div className="space-y-1.5">
-                <div className="bg-white/5 border border-white/10 rounded-lg py-1.5 text-center font-mono text-xs font-bold tracking-widest text-slate-200">
-                  COLD
-                </div>
-                <div className="flex justify-center -my-0.5">
-                  <span className="w-1 h-1 rounded-full bg-slate-500" />
-                </div>
-                <div className="bg-white/5 border border-white/10 rounded-lg py-1.5 text-center font-mono text-xs font-bold tracking-widest text-slate-200">
-                  CORD
-                </div>
-                <div className="flex justify-center -my-0.5">
-                  <span className="w-1 h-1 rounded-full bg-slate-500" />
-                </div>
-                <div className="bg-white/5 border border-white/10 rounded-lg py-1.5 text-center font-mono text-xs font-bold tracking-widest text-slate-200">
-                  CARD
-                </div>
-                <div className="flex justify-center -my-0.5">
-                  <span className="w-1 h-1 rounded-full bg-slate-500" />
-                </div>
-                <div className="bg-amber-500/20 border border-amber-400/60 text-amber-300 rounded-lg py-1.5 text-center font-mono text-xs font-bold tracking-widest">
-                  WARD
-                </div>
+                {["COLD", "CORD", "CARD", "WARD"].map((word, i, arr) => (
+                  <React.Fragment key={word}>
+                    <div className={`rounded-lg py-1.5 text-center font-mono text-xs font-bold tracking-widest ${
+                      i === arr.length - 1
+                        ? "bg-amber-500/20 border border-amber-400/60 text-amber-300"
+                        : "bg-white/5 border border-white/10 text-slate-200"
+                    }`}>
+                      {word}
+                    </div>
+                    {i < arr.length - 1 && (
+                      <div className="flex justify-center -my-0.5">
+                        <span className="w-1 h-1 rounded-full bg-slate-500" />
+                      </div>
+                    )}
+                  </React.Fragment>
+                ))}
               </div>
             </div>
           </div>
         </aside>
       </main>
 
-      {/* FOOTER */}
+      {/* ── FOOTER ────────────────────────────────────────────────────────── */}
       <footer className="relative z-10 w-full py-2.5 text-center text-[11px] text-slate-400 border-t border-white/10 bg-[#070A12]/40 backdrop-blur-sm">
-        <p>Word Ladder PRO • BFS Pathfinding Engine • 100% Solvable Puzzles</p>
+        <p>Word Ladder PRO • Speed + Efficiency Scoring • BFS Pathfinding Engine • 100% Solvable Puzzles</p>
       </footer>
 
-      {/* MODALS */}
+      {/* ── MODALS ────────────────────────────────────────────────────────── */}
       <HintModal
         isOpen={isHintOpen}
         onClose={() => setIsHintOpen(false)}
@@ -1290,29 +1278,12 @@ export default function Home() {
         isOpen={isVictoryOpen}
         path={path}
         estimatedSteps={estimatedSteps}
-        onNextPuzzle={() => {
-          setIsVictoryOpen(false);
-          initPuzzle(difficulty, selectedTheme);
-        }}
-        onPlayAgain={() => {
-          setIsVictoryOpen(false);
-          handleRestartRound();
-        }}
-      />
-
-      <DefeatModal
-        isOpen={isDefeatOpen}
-        startWord={startWord}
-        targetWord={targetWord}
-        path={path}
-        onTryAgain={() => {
-          setIsDefeatOpen(false);
-          handleRestartRound();
-        }}
-        onNewPuzzle={() => {
-          setIsDefeatOpen(false);
-          initPuzzle(difficulty, selectedTheme);
-        }}
+        finalScore={finalScore}
+        elapsedSeconds={elapsedSeconds}
+        hintsUsed={hintsUsed}
+        usedSolution={usedSolution}
+        onNextPuzzle={() => { setIsVictoryOpen(false); initPuzzle(difficulty, selectedTheme); }}
+        onPlayAgain={() => { setIsVictoryOpen(false); handleRestartRound(); }}
       />
 
       <SolveModal

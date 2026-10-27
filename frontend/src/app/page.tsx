@@ -737,18 +737,18 @@ export default function Home() {
                 </span>
               </div>
 
-              {/* Rows */}
-              <div className="flex-1 px-2 py-2 space-y-1.5 overflow-hidden">
+              {/* Rows — scrollable, min-h-0 so flex-1 can shrink */}
+              <div className="flex-1 min-h-0 px-2 py-2 space-y-1.5 overflow-y-auto scrollbar-thin">
                 {leaderboardEntries.map((entry) => {
                   const isPlayer = entry.isPlayer;
                   const rankColors: Record<number, string> = {
                     1: "border-amber-400/50 bg-amber-500/10",
-                    2: "border-sky-400/40 bg-sky-500/8",
-                    3: "border-orange-400/40 bg-orange-500/8",
+                    2: "border-sky-400/40 bg-sky-500/10",
+                    3: "border-orange-400/40 bg-orange-500/10",
                   };
                   const rowClass = isPlayer
                     ? "border-amber-400/70 bg-amber-500/15 shadow-[0_0_8px_rgba(245,158,11,0.2)] animate-pulse-subtle"
-                    : rankColors[entry.rank] || "border-white/8 bg-white/4";
+                    : rankColors[entry.rank] || "border-white/10 bg-white/5";
 
                   return (
                     <div
@@ -764,7 +764,7 @@ export default function Home() {
                             {isPlayer && <span className="ml-1 text-[9px] text-amber-400/70">(you)</span>}
                           </div>
                           <div className="text-[9px] text-slate-500 leading-tight font-mono">
-                            {entry.steps}s • {formatTime(entry.timeSeconds)}
+                            {entry.steps} steps • {formatTime(entry.timeSeconds)}
                           </div>
                         </div>
                       </div>

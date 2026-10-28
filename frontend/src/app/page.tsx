@@ -151,7 +151,10 @@ export default function Home() {
   const [focusedIndex, setFocusedIndex] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [shakeInput, setShakeInput] = useState<boolean>(false);
+  const [successGlow, setSuccessGlow] = useState<boolean>(false);
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
+  const inputTileRefs = useRef<(HTMLButtonElement | null)[]>([null, null, null, null]);
+  const autoSubmitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Scoring / Timer State ──────────────────────────────────────────────────
   const [timerActive, setTimerActive] = useState<boolean>(false);
@@ -238,15 +241,15 @@ export default function Home() {
 
   // ── Timer: start on first valid move, stop on win/gameover ────────────────
   useEffect(() => {
+    // Always clear first to prevent duplicate intervals
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
     if (timerActive && !isWon && !isGameOver) {
       timerRef.current = setInterval(() => {
         setElapsedSeconds((prev) => prev + 1);
       }, 1000);
-    } else {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
     }
     return () => {
       if (timerRef.current) {
@@ -258,10 +261,22 @@ export default function Home() {
 
   // ── Reset game state helper ────────────────────────────────────────────────
   const resetGameState = useCallback((newStart: string) => {
+    // Cancel any pending auto-submit
+    if (autoSubmitTimer.current) {
+      clearTimeout(autoSubmitTimer.current);
+      autoSubmitTimer.current = null;
+    }
+    // Stop timer immediately
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
     setPath([newStart]);
     setCurrentInput(["", "", "", ""]);
     setFocusedIndex(0);
     setErrorMessage(null);
+    setShakeInput(false);
+    setSuccessGlow(false);
     setIsWon(false);
     setIsGameOver(false);
     setTimerActive(false);
@@ -270,10 +285,6 @@ export default function Home() {
     setUsedSolution(false);
     setFinalScore(null);
     setShowSolveConfirm(false);
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
   }, []);
 
   // ── Save stats helper ──────────────────────────────────────────────────────
@@ -340,12 +351,28 @@ export default function Home() {
   };
 
   // ── Error shake ────────────────────────────────────────────────────────────
-  const triggerError = (msg: string) => {
+  const triggerError = useCallback((msg: string, clearLastBox = false) => {
     sounds.playInvalidMove();
     setErrorMessage(msg);
     setShakeInput(true);
-    setTimeout(() => setShakeInput(false), 450);
-  };
+    setTimeout(() => {
+      setShakeInput(false);
+      // Anti-stuck fix: clear last typed letter so inputs never stay full+frozen
+      if (clearLastBox) {
+        setCurrentInput((prev) => {
+          const next = [...prev];
+          // Find last filled box from the end
+          for (let i = 3; i >= 0; i--) {
+            if (next[i]) { next[i] = ""; break; }
+          }
+          return next;
+        });
+        // Move focus back to last empty box
+        setFocusedIndex((prev) => Math.max(0, prev - 1));
+      }
+    }, 380);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ── Char input ─────────────────────────────────────────────────────────────
   const handleCharInput = useCallback((rawChar: string) => {
@@ -360,9 +387,22 @@ export default function Home() {
     setErrorMessage(null);
 
     setCurrentInput((prev) => {
-      const next = [...prev];
       const idx = Math.max(0, Math.min(3, focusedIndex));
+      const next = [...prev];
       next[idx] = char;
+
+      // Schedule auto-submit when all 4 boxes filled
+      const allFilled = next.every((c) => c.length === 1);
+      if (allFilled) {
+        // Cancel any pending submit
+        if (autoSubmitTimer.current) clearTimeout(autoSubmitTimer.current);
+        autoSubmitTimer.current = setTimeout(() => {
+          // Use the latest `next` captured in this closure
+          autoSubmitTimer.current = null;
+          handleSubmitMoveRef.current?.(next);
+        }, 100);
+      }
+
       return next;
     });
 
@@ -372,6 +412,11 @@ export default function Home() {
   // ── Backspace ──────────────────────────────────────────────────────────────
   const handleBackspaceInput = useCallback(() => {
     if (isWon || isGameOver || isHintOpen || isVictoryOpen || isSolveOpen || isRulesOpen || isStatsOpen) return;
+    // Cancel any pending auto-submit
+    if (autoSubmitTimer.current) {
+      clearTimeout(autoSubmitTimer.current);
+      autoSubmitTimer.current = null;
+    }
     sounds.playKeystroke();
     setErrorMessage(null);
 
@@ -379,8 +424,10 @@ export default function Home() {
       const next = [...prev];
       const idx = Math.max(0, Math.min(3, focusedIndex));
       if (next[idx]) {
+        // Current box has content: clear it, keep focus
         next[idx] = "";
       } else if (idx > 0) {
+        // Current box empty: move back and clear previous
         next[idx - 1] = "";
         setFocusedIndex(idx - 1);
       }
@@ -400,11 +447,16 @@ export default function Home() {
     mobileInputRef.current?.focus();
   }, [isWon, isGameOver, path]);
 
-  // ── Submit Move ────────────────────────────────────────────────────────────
-  const handleSubmitMove = useCallback(async () => {
+  // ── Submit Move (accepts optional pre-captured input array for auto-submit) ──
+  // We store the latest submit handler in a ref so auto-submit closures can call it.
+  const handleSubmitMoveRef = useRef<((input?: string[]) => Promise<void>) | null>(null);
+
+  const handleSubmitMove = useCallback(async (inputOverride?: string[]) => {
     if (isWon || isGameOver) return;
 
-    const fullWord = currentInput.join("").trim().toUpperCase();
+    // Use override (from auto-submit closure) or current state
+    const inputToUse = inputOverride ?? currentInput;
+    const fullWord = inputToUse.join("").trim().toUpperCase();
     if (fullWord.length !== 4) {
       triggerError("Please type a 4-letter word.");
       return;
@@ -414,15 +466,19 @@ export default function Home() {
     const validation = await apiValidateMove(currentWord, fullWord, targetWord);
 
     if (!validation.isValid) {
-      triggerError(validation.error || "Invalid word transformation.");
+      // Anti-stuck: clear last letter so the user can retype
+      triggerError(validation.error || "Invalid word.", true);
       return;
     }
 
     // Start timer on first valid move
     setTimerActive(true);
 
-    // Valid move!
+    // ── Success glow flash ──────────────────────────────────────────────────
     sounds.playValidMove();
+    setSuccessGlow(true);
+    setTimeout(() => setSuccessGlow(false), 600);
+
     const newWord = validation.word!;
     const newPath = [...path, newWord];
 
@@ -430,7 +486,11 @@ export default function Home() {
     setCurrentInput(["", "", "", ""]);
     setFocusedIndex(0);
     setErrorMessage(null);
-    mobileInputRef.current?.focus();
+    // Auto-focus box 0 so player can type next move without touching mouse
+    setTimeout(() => {
+      inputTileRefs.current[0]?.focus();
+      mobileInputRef.current?.focus();
+    }, 10);
 
     // Check Victory
     if (newWord.toUpperCase() === targetWord.toUpperCase()) {
@@ -472,8 +532,13 @@ export default function Home() {
   }, [
     isWon, isGameOver, currentInput, path, targetWord, estimatedSteps,
     updateStats, mode, startWord, elapsedSeconds, hintsUsed, usedSolution,
-    bestScore, saveBestScore,
+    bestScore, saveBestScore, triggerError,
   ]);
+
+  // Keep ref in sync with latest handler
+  useEffect(() => {
+    handleSubmitMoveRef.current = handleSubmitMove;
+  }, [handleSubmitMove]);
 
   // ── Global keyboard ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -490,7 +555,7 @@ export default function Home() {
         handleBackspaceInput();
       } else if (e.key === "Enter") {
         e.preventDefault();
-        handleSubmitMove();
+        handleSubmitMove(undefined);
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
         setFocusedIndex((prev) => Math.max(0, prev - 1));
@@ -513,11 +578,18 @@ export default function Home() {
     const neighbors = getWordNeighbors(currentWord);
     if (neighbors.length > 0) {
       const randomWord = neighbors[Math.floor(Math.random() * neighbors.length)].toUpperCase();
-      setCurrentInput(randomWord.split(""));
+      const letters = randomWord.split("") as [string, string, string, string];
+      setCurrentInput(letters);
       setFocusedIndex(3);
       setErrorMessage(null);
       sounds.playKeystroke();
       mobileInputRef.current?.focus();
+      // Schedule auto-submit like typing does
+      if (autoSubmitTimer.current) clearTimeout(autoSubmitTimer.current);
+      autoSubmitTimer.current = setTimeout(() => {
+        autoSubmitTimer.current = null;
+        handleSubmitMoveRef.current?.(letters);
+      }, 100);
     } else {
       triggerError("No valid neighboring words found.");
     }
@@ -1086,9 +1158,9 @@ export default function Home() {
             )}
 
             {/* ── YOUR NEXT MOVE INPUT BOX ────────────────────────────── */}
-            <div className="bg-[#0F172A]/60 border border-white/10 rounded-xl p-4 space-y-3.5 shadow-md">
+            <div className="bg-[#0F172A]/60 border border-white/10 rounded-xl p-4 shadow-md">
               {/* Header */}
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
                   <Pencil className="w-3.5 h-3.5 text-amber-400" />
                   <span className="text-xs font-bold text-slate-200 tracking-wider uppercase">YOUR NEXT MOVE</span>
@@ -1096,14 +1168,16 @@ export default function Home() {
                     <span className="text-xs text-sky-400 font-mono font-semibold">(from {currentWord})</span>
                   )}
                 </div>
-                <div className="text-xs text-slate-400">
-                  Change 1 letter only • Fewer steps &amp; faster = More pts
+                <div className="text-[11px] text-slate-400">
+                  Change 1 letter • Auto-submits on 4th letter
                 </div>
               </div>
 
-              {/* Input tiles */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-                <div className={`flex items-center justify-center gap-2.5 mx-auto ${shakeInput ? "animate-shake" : ""}`}>
+              {/* Input tiles + Auto-Step in one centered row */}
+              <div className="flex items-center justify-center gap-4">
+                <div className={`flex items-center justify-center gap-2.5 ${
+                  shakeInput ? "animate-shake" : ""
+                }`}>
                   {[0, 1, 2, 3].map((index) => {
                     const isFocused = focusedIndex === index;
                     const char = currentInput[index];
@@ -1112,10 +1186,13 @@ export default function Home() {
                       <button
                         key={index}
                         id={`input-tile-${index}`}
+                        ref={(el) => { inputTileRefs.current[index] = el; }}
                         type="button"
                         onClick={() => { setFocusedIndex(index); mobileInputRef.current?.focus(); }}
                         className={`w-13 h-14 rounded-xl bg-[#161F33]/80 text-xl font-mono font-bold text-white flex items-center justify-center text-center uppercase transition-all cursor-pointer select-none ${
-                          isFocused
+                          successGlow
+                            ? "border-2 border-emerald-400 shadow-[0_0_18px_rgba(52,211,153,0.55)] scale-105"
+                            : isFocused
                             ? "border-2 border-sky-400 shadow-[0_0_15px_rgba(56,189,248,0.35)] scale-105"
                             : matchStyle
                             ? `border-2 ${matchStyle}`
@@ -1155,7 +1232,9 @@ export default function Home() {
                 onChange={(e) => { const val = e.target.value; if (val) handleCharInput(val.slice(-1)); }}
                 onKeyDown={(e) => {
                   if (e.key === "Backspace") { e.preventDefault(); handleBackspaceInput(); }
-                  else if (e.key === "Enter") { e.preventDefault(); handleSubmitMove(); }
+                  else if (e.key === "Enter") { e.preventDefault(); handleSubmitMove(undefined); }
+                  else if (e.key === "ArrowLeft") { e.preventDefault(); setFocusedIndex((p) => Math.max(0, p - 1)); }
+                  else if (e.key === "ArrowRight") { e.preventDefault(); setFocusedIndex((p) => Math.min(3, p + 1)); }
                 }}
                 className="sr-only opacity-0 absolute pointer-events-none w-0 h-0"
                 tabIndex={-1}
@@ -1164,22 +1243,11 @@ export default function Home() {
 
               {/* Error message */}
               {errorMessage && (
-                <div className="text-rose-400 text-xs font-semibold text-center flex items-center justify-center gap-1.5 animate-shake bg-rose-500/10 border border-rose-500/30 rounded-lg py-1.5">
+                <div className="mt-3 text-rose-400 text-xs font-semibold text-center flex items-center justify-center gap-1.5 bg-rose-500/10 border border-rose-500/30 rounded-lg py-1.5">
                   <span>⚠️</span>
                   <span>{errorMessage}</span>
                 </div>
               )}
-
-              {/* Submit Button */}
-              <button
-                id="btn-submit-move"
-                onClick={handleSubmitMove}
-                type="button"
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-[#D99B38] via-[#E5A93C] to-[#D99B38] hover:brightness-110 text-slate-950 font-bold text-sm tracking-wide shadow-lg cursor-pointer transition-all flex items-center justify-center gap-2"
-              >
-                <span>Submit Move</span>
-                <span className="text-base">→</span>
-              </button>
             </div>
 
             {/* ── BOTTOM: GAME MODE + CONTEXTUAL CONTROLS ────────────── */}

@@ -5,10 +5,10 @@ Only includes words that are widely recognized and commonly used
 
 COMMON_FOUR_LETTER_WORDS = {
     # Common verbs
-    'able', 'back', 'bear', 'beat', 'been', 'blow', 'born', 'burn', 'busy',
+    'able', 'back', 'bark', 'bear', 'beat', 'been', 'blow', 'born', 'burn', 'busy',
     'call', 'calm', 'came', 'camp', 'care', 'cast', 'come', 'cool', 'copy',
-    'dark', 'date', 'dawn', 'dead', 'deal', 'dear', 'deep', 'died', 'does',
-    'done', 'door', 'down', 'draw', 'drew', 'drop', 'dual', 'dull', 'dust',
+    'dark', 'date', 'dawn', 'dead', 'deal', 'dear', 'deed', 'deep', 'died', 'does',
+    'done', 'door', 'dope', 'down', 'draw', 'drew', 'drop', 'dual', 'dull', 'dust',
     'duty', 'each', 'earn', 'ease', 'east', 'easy', 'edge', 'else', 'even',
     'ever', 'face', 'fact', 'fail', 'fair', 'fall', 'farm', 'fast', 'fate',
     'fear', 'feel', 'feet', 'fell', 'felt', 'file', 'fill', 'film', 'find',

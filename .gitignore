@@ -148,3 +148,10 @@ $RECYCLE.BIN/
 # General logs
 logs/
 *.log
+
+# ------------------------------------------------------------------------------
+# Personal developer notes
+# ------------------------------------------------------------------------------
+word_ladder_bugs_notebook.txt
+*notebook*.txt
+

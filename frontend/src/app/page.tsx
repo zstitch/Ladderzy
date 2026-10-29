@@ -1031,10 +1031,13 @@ export default function Home() {
                 <div className="w-8 h-8 rounded-full bg-sky-500/20 text-sky-400 border border-sky-400/40 flex items-center justify-center">
                   <Zap className="w-4 h-4" />
                 </div>
-                <div>
-                  <div className="text-[9px] uppercase font-bold tracking-wider text-slate-400">STEPS</div>
-                  <div className="text-xs font-black text-white font-mono">
-                    {stepsTaken} <span className="text-slate-500 font-normal text-[10px]">/ goal: ~{estimatedSteps}</span>
+                <div className="flex flex-col justify-center leading-tight">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-xs font-black text-white font-mono">{stepsTaken}</span>
+                    <span className="text-[9px] uppercase font-bold tracking-wider text-slate-400">STEPS</span>
+                  </div>
+                  <div className="text-[10px] text-slate-400 font-mono">
+                    goal: ~{estimatedSteps}
                   </div>
                 </div>
               </div>
@@ -1129,7 +1132,7 @@ export default function Home() {
             <div className="grid grid-cols-11 gap-3 items-center">
               {/* Start Word */}
               <div className={`col-span-5 bg-[#0F172A]/60 border border-sky-400/25 rounded-xl shadow-lg flex flex-col items-center min-w-0 ${
-                startWord.length === 6 ? "px-2 sm:px-3 py-3" : startWord.length === 5 ? "px-2.5 py-3" : "p-3.5"
+                startWord.length === 5 ? "px-2.5 py-3" : "p-3.5"
               }`}>
                 <div className="w-full text-[10px] font-bold tracking-wider text-sky-400 uppercase mb-2.5 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
@@ -1139,7 +1142,7 @@ export default function Home() {
                   {path.length > 1 && <span className="text-[9px] text-slate-400 font-normal">step 0</span>}
                 </div>
                 <div className={`flex items-center justify-center ${
-                  startWord.length === 6 ? "gap-1" : startWord.length === 5 ? "gap-1.5" : "gap-2"
+                  startWord.length === 5 ? "gap-2" : "gap-2.5"
                 }`}>
                   {startWord.split("").map((char, i) => {
                     const isMatch = i < targetWord.length && char === targetWord[i];
@@ -1151,10 +1154,8 @@ export default function Home() {
                             ? "bg-[#2C2118]/80 border-2 border-amber-400/80 shadow-[0_0_12px_rgba(245,158,11,0.35)] text-amber-300"
                             : "bg-[#162238]/80 border border-sky-400/70 shadow-[0_0_12px_rgba(56,189,248,0.2)] text-white"
                         } ${
-                          startWord.length === 6
-                            ? "w-8 h-10 text-sm"
-                            : startWord.length === 5
-                            ? "w-9 h-11 text-base"
+                          startWord.length === 5
+                            ? "w-10 h-12 text-lg"
                             : "w-12 h-14 text-xl"
                         }`}
                       >
@@ -1177,7 +1178,7 @@ export default function Home() {
 
               {/* Target Word */}
               <div className={`col-span-5 bg-[#1C161D]/60 border border-amber-400/25 rounded-xl shadow-lg flex flex-col items-center min-w-0 ${
-                targetWord.length === 6 ? "px-2 sm:px-3 py-3" : targetWord.length === 5 ? "px-2.5 py-3" : "p-3.5"
+                targetWord.length === 5 ? "px-2.5 py-3" : "p-3.5"
               }`}>
                 <div className="w-full text-[10px] font-bold tracking-wider text-amber-400 uppercase mb-2.5 flex items-center">
                   <span className="flex items-center gap-1.5">
@@ -1186,16 +1187,14 @@ export default function Home() {
                   </span>
                 </div>
                 <div className={`flex items-center justify-center ${
-                  targetWord.length === 6 ? "gap-1" : targetWord.length === 5 ? "gap-1.5" : "gap-2"
+                  targetWord.length === 5 ? "gap-2" : "gap-2.5"
                 }`}>
                   {targetWord.split("").map((char, i) => (
                     <div
                       key={i}
                       className={`rounded-xl bg-[#2C2118]/80 border border-amber-400/70 shadow-[0_0_12px_rgba(245,158,11,0.2)] text-white font-mono font-bold flex items-center justify-center transition-transform hover:scale-105 ${
-                        targetWord.length === 6
-                          ? "w-8 h-10 text-sm"
-                          : targetWord.length === 5
-                          ? "w-9 h-11 text-base"
+                        targetWord.length === 5
+                          ? "w-10 h-12 text-lg"
                           : "w-12 h-14 text-xl"
                       }`}
                     >
@@ -1269,7 +1268,7 @@ export default function Home() {
               {/* Input tiles + Auto-Step in one centered row */}
               <div className="flex items-center justify-center gap-4">
                 <div className={`flex items-center justify-center ${
-                  wordLength === 6 ? "gap-1.5" : wordLength === 5 ? "gap-2" : "gap-3"
+                  wordLength === 5 ? "gap-2.5" : "gap-3"
                 } ${shakeInput ? "animate-shake" : ""}`}>
                   {Array.from({ length: wordLength }, (_, i) => i).map((index) => {
                     const isFocused = focusedIndex === index;
@@ -1282,9 +1281,7 @@ export default function Home() {
                         type="button"
                         onClick={() => { setFocusedIndex(index); mobileInputRef.current?.focus(); }}
                         className={`rounded-xl font-mono font-bold flex items-center justify-center text-center uppercase transition-all cursor-pointer select-none ${
-                          wordLength === 6
-                            ? "w-10 h-12 text-lg"
-                            : wordLength === 5
+                          wordLength === 5
                             ? "w-12 h-14 text-xl"
                             : "w-14 h-16 text-2xl"
                         } ${
@@ -1419,9 +1416,9 @@ export default function Home() {
                         <option value="medium" className="bg-[#0B101E] text-white">Medium (5-6 steps)</option>
                         <option value="hard" className="bg-[#0B101E] text-white">Hard (7+ steps)</option>
                       </select>
-                      {/* 4 Compact Pill Buttons for 3L | 4L | 5L | 6L */}
-                      <div id="word-length-selector" className="grid grid-cols-4 gap-1 bg-white/5 border border-white/10 rounded-xl p-1">
-                        {([3, 4, 5, 6] as WordLength[]).map((len) => (
+                      {/* 3 Compact Pill Buttons for 3L | 4L | 5L */}
+                      <div id="word-length-selector" className="grid grid-cols-3 gap-1 bg-white/5 border border-white/10 rounded-xl p-1">
+                        {([3, 4, 5] as WordLength[]).map((len) => (
                           <button
                             key={len}
                             type="button"

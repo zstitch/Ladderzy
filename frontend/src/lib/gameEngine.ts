@@ -39,7 +39,7 @@ export interface SolverResult {
   message?: string;
 }
 
-export type WordLength = 3 | 4 | 5 | 6;
+export type WordLength = 3 | 4 | 5;
 
 export const OBSCURE_WORDS_BLOCKLIST: Set<string> = new Set([
   "opt", "ops", "nth", "ect", "etc", "tat", "tsk", "qat", "suq",
@@ -64,11 +64,6 @@ const WORDS_BY_LENGTH: Record<WordLength, Set<string>> = {
       .map((w: string) => w.toLowerCase())
       .filter((w: string) => !OBSCURE_WORDS_BLOCKLIST.has(w))
   ),
-  6: new Set(
-    ((wordData as any).words_by_length?.["6"] || [])
-      .map((w: string) => w.toLowerCase())
-      .filter((w: string) => !OBSCURE_WORDS_BLOCKLIST.has(w))
-  ),
 };
 
 const PREDEFINED_GAMES_BY_LENGTH: Record<WordLength, Record<"easy" | "medium" | "hard", [string, string][]>> =
@@ -76,7 +71,6 @@ const PREDEFINED_GAMES_BY_LENGTH: Record<WordLength, Record<"easy" | "medium" | 
     3: { easy: [], medium: [], hard: [] },
     4: wordData.predefined_games as Record<"easy" | "medium" | "hard", [string, string][]>,
     5: { easy: [], medium: [], hard: [] },
-    6: { easy: [], medium: [], hard: [] },
   };
 
 const THEMED_WORDS: Record<string, string[]> = wordData.themes as Record<string, string[]>;
@@ -224,6 +218,17 @@ export function findReachableWords(
   return reachable;
 }
 
+function countMatchingPositions(w1: string, w2: string): number {
+  let matches = 0;
+  const len = Math.min(w1.length, w2.length);
+  for (let i = 0; i < len; i++) {
+    if (w1[i].toLowerCase() === w2[i].toLowerCase()) {
+      matches++;
+    }
+  }
+  return matches;
+}
+
 export function generateRandomPuzzle(
   difficulty: "easy" | "medium" | "hard" = "medium",
   theme?: string | null,
@@ -231,7 +236,7 @@ export function generateRandomPuzzle(
 ): PuzzleState {
   const diffRanges: Record<string, [number, number]> = {
     easy: [3, 4],
-    medium: [4, 6],
+    medium: [5, 6],
     hard: [6, 8],
   };
 
@@ -249,8 +254,8 @@ export function generateRandomPuzzle(
   // Shuffle pool to pick random start words with at least 2 neighbors
   const shuffledStarts = [...pool].sort(() => Math.random() - 0.5);
 
-  // Quick BFS attempt limit to prevent any UI freezing (max 12 attempts)
-  const maxAttempts = Math.min(12, shuffledStarts.length);
+  // Quick BFS attempt limit to prevent any UI freezing (max 15 attempts)
+  const maxAttempts = Math.min(15, shuffledStarts.length);
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const startCandidate = shuffledStarts[attempt];
     const neighbors = getWordNeighbors(startCandidate);
@@ -275,6 +280,17 @@ export function generateRandomPuzzle(
         }
       }
 
+      // Enforce rule: startWord and targetWord may share at most 1 letter in the same index position
+      // (For 3L and 4L: prefer 0, max 1; for 5L: max 1)
+      const maxAllowed = wordLength === 5 ? 1 : 0;
+      let nonBoringTargets = targetCandidates.filter((w) => countMatchingPositions(startCandidate, w) <= maxAllowed);
+      if (nonBoringTargets.length === 0) {
+        nonBoringTargets = targetCandidates.filter((w) => countMatchingPositions(startCandidate, w) <= 1);
+      }
+      if (nonBoringTargets.length > 0) {
+        targetCandidates = nonBoringTargets;
+      }
+
       const chosenTarget = targetCandidates[Math.floor(Math.random() * targetCandidates.length)];
       const optimalPath = findShortestPathBFS(startCandidate, chosenTarget);
       const steps = optimalPath ? optimalPath.length - 1 : reachable.get(chosenTarget) || minDist;
@@ -293,7 +309,7 @@ export function generateRandomPuzzle(
     }
   }
 
-  // Fallback to verified curated puzzles for this EXACT word length ONLY (never 4L when 3L/5L/6L is requested)
+  // Fallback to verified curated puzzles for this EXACT word length ONLY (never 4L when 3L/5L is requested)
   const gamesForLen = PREDEFINED_GAMES_BY_LENGTH[wordLength];
   const predefinedPool = (gamesForLen && gamesForLen[difficulty] && gamesForLen[difficulty].length > 0)
     ? gamesForLen[difficulty]
@@ -318,8 +334,8 @@ export function generateRandomPuzzle(
 
   // Extreme fallback if something is missing, strictly respecting wordLength
   const anyWords = Array.from(lengthPool);
-  const fbStart = anyWords[0] || (wordLength === 3 ? "CAT" : wordLength === 5 ? "HEART" : wordLength === 6 ? "BETTER" : "COLD");
-  const fbTarget = anyWords[1] || (wordLength === 3 ? "DOG" : wordLength === 5 ? "HEADS" : wordLength === 6 ? "FASTER" : "WARM");
+  const fbStart = anyWords[0] || (wordLength === 3 ? "CAT" : wordLength === 5 ? "BEACH" : "COLD");
+  const fbTarget = anyWords[1] || (wordLength === 3 ? "DOG" : wordLength === 5 ? "PLATE" : "WARM");
   return {
     startWord: fbStart.toUpperCase(),
     targetWord: fbTarget.toUpperCase(),

@@ -14,7 +14,7 @@ export interface PuzzleState {
   estimatedSteps: number;
   difficulty: "easy" | "medium" | "hard";
   theme?: string | null;
-  mode: "random" | "classic" | "custom";
+  mode: "random" | "classic";
 }
 
 export interface MoveValidation {
@@ -39,9 +39,45 @@ export interface SolverResult {
   message?: string;
 }
 
+export type WordLength = 3 | 4 | 5 | 6;
+
+export const OBSCURE_WORDS_BLOCKLIST: Set<string> = new Set([
+  "opt", "ops", "nth", "ect", "etc", "tat", "tsk", "qat", "suq",
+  "ugh", "umm", "ted", "par", "ire", "jut", "ode", "roe", "rad",
+]);
+
 const COMMON_WORDS_SET: Set<string> = new Set(
-  (wordData.common_words as string[]).map((w) => w.toLowerCase())
+  (wordData.common_words as string[])
+    .map((w) => w.toLowerCase())
+    .filter((w) => !OBSCURE_WORDS_BLOCKLIST.has(w))
 );
+
+const WORDS_BY_LENGTH: Record<WordLength, Set<string>> = {
+  3: new Set(
+    ((wordData as any).words_by_length?.["3"] || [])
+      .map((w: string) => w.toLowerCase())
+      .filter((w: string) => !OBSCURE_WORDS_BLOCKLIST.has(w))
+  ),
+  4: COMMON_WORDS_SET,
+  5: new Set(
+    ((wordData as any).words_by_length?.["5"] || [])
+      .map((w: string) => w.toLowerCase())
+      .filter((w: string) => !OBSCURE_WORDS_BLOCKLIST.has(w))
+  ),
+  6: new Set(
+    ((wordData as any).words_by_length?.["6"] || [])
+      .map((w: string) => w.toLowerCase())
+      .filter((w: string) => !OBSCURE_WORDS_BLOCKLIST.has(w))
+  ),
+};
+
+const PREDEFINED_GAMES_BY_LENGTH: Record<WordLength, Record<"easy" | "medium" | "hard", [string, string][]>> =
+  (wordData as any).predefined_games_by_length || {
+    3: { easy: [], medium: [], hard: [] },
+    4: wordData.predefined_games as Record<"easy" | "medium" | "hard", [string, string][]>,
+    5: { easy: [], medium: [], hard: [] },
+    6: { easy: [], medium: [], hard: [] },
+  };
 
 const THEMED_WORDS: Record<string, string[]> = wordData.themes as Record<string, string[]>;
 
@@ -94,23 +130,29 @@ export const THEMES_LIST: ThemeInfo[] = [
 ];
 
 export function isOneLetterDifference(w1: string, w2: string): boolean {
-  if (w1.length !== 4 || w2.length !== 4) return false;
+  if (w1.length !== w2.length) return false;
   let diff = 0;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < w1.length; i++) {
     if (w1[i] !== w2[i]) diff++;
     if (diff > 1) return false;
   }
   return diff === 1;
 }
 
-export function isValidWord(word: string): boolean {
-  return COMMON_WORDS_SET.has(word.toLowerCase().trim());
+export function isValidWord(word: string, length?: WordLength): boolean {
+  const w = word.toLowerCase().trim();
+  if (OBSCURE_WORDS_BLOCKLIST.has(w)) return false;
+  const len = (length || (w.length as WordLength)) as WordLength;
+  const pool = WORDS_BY_LENGTH[len] || COMMON_WORDS_SET;
+  return pool.has(w);
 }
 
 export function getWordNeighbors(word: string): string[] {
   const w = word.toLowerCase().trim();
+  const len = w.length as WordLength;
+  const pool = WORDS_BY_LENGTH[len] || COMMON_WORDS_SET;
   const neighbors: string[] = [];
-  for (const candidate of COMMON_WORDS_SET) {
+  for (const candidate of pool) {
     if (isOneLetterDifference(w, candidate)) {
       neighbors.push(candidate);
     }
@@ -184,7 +226,8 @@ export function findReachableWords(
 
 export function generateRandomPuzzle(
   difficulty: "easy" | "medium" | "hard" = "medium",
-  theme?: string | null
+  theme?: string | null,
+  wordLength: WordLength = 4
 ): PuzzleState {
   const diffRanges: Record<string, [number, number]> = {
     easy: [3, 4],
@@ -193,19 +236,22 @@ export function generateRandomPuzzle(
   };
 
   const [minDist, maxDist] = diffRanges[difficulty] || [4, 6];
+  const lengthPool = WORDS_BY_LENGTH[wordLength] || COMMON_WORDS_SET;
 
-  let pool: string[] = Array.from(COMMON_WORDS_SET);
-  if (theme && theme !== "all" && THEMED_WORDS[theme.toLowerCase()]) {
+  let pool: string[] = Array.from(lengthPool);
+  if (wordLength === 4 && theme && theme !== "all" && THEMED_WORDS[theme.toLowerCase()]) {
     const themed = THEMED_WORDS[theme.toLowerCase()].filter((w) => COMMON_WORDS_SET.has(w));
     if (themed.length >= 8) {
       pool = themed;
     }
   }
 
-  // Shuffle pool to pick random start words with at least 3 neighbors
+  // Shuffle pool to pick random start words with at least 2 neighbors
   const shuffledStarts = [...pool].sort(() => Math.random() - 0.5);
 
-  for (let attempt = 0; attempt < Math.min(60, shuffledStarts.length); attempt++) {
+  // Quick BFS attempt limit to prevent any UI freezing (max 12 attempts)
+  const maxAttempts = Math.min(12, shuffledStarts.length);
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const startCandidate = shuffledStarts[attempt];
     const neighbors = getWordNeighbors(startCandidate);
     if (neighbors.length < 2) continue;
@@ -221,7 +267,6 @@ export function generateRandomPuzzle(
     });
 
     if (candidateTargets.length > 0) {
-      // If themed, prefer themed target words
       let targetCandidates = candidateTargets;
       if (theme && theme !== "all" && pool.length > 0) {
         const themedTargets = candidateTargets.filter((w) => pool.includes(w));
@@ -234,26 +279,51 @@ export function generateRandomPuzzle(
       const optimalPath = findShortestPathBFS(startCandidate, chosenTarget);
       const steps = optimalPath ? optimalPath.length - 1 : reachable.get(chosenTarget) || minDist;
 
-      return {
-        startWord: startCandidate.toUpperCase(),
-        targetWord: chosenTarget.toUpperCase(),
-        estimatedSteps: steps,
-        difficulty,
-        theme,
-        mode: "random",
-      };
+      // Hard check: ensure generated words match wordLength
+      if (startCandidate.length === wordLength && chosenTarget.length === wordLength) {
+        return {
+          startWord: startCandidate.toUpperCase(),
+          targetWord: chosenTarget.toUpperCase(),
+          estimatedSteps: steps,
+          difficulty,
+          theme,
+          mode: "random",
+        };
+      }
     }
   }
 
-  // Fallback to classic curated puzzles if BFS search was exhausted
-  const predefined = PREDEFINED_GAMES[difficulty] || PREDEFINED_GAMES.medium;
-  const [fbStart, fbTarget] = predefined[Math.floor(Math.random() * predefined.length)];
-  const fbPath = findShortestPathBFS(fbStart, fbTarget);
+  // Fallback to verified curated puzzles for this EXACT word length ONLY (never 4L when 3L/5L/6L is requested)
+  const gamesForLen = PREDEFINED_GAMES_BY_LENGTH[wordLength];
+  const predefinedPool = (gamesForLen && gamesForLen[difficulty] && gamesForLen[difficulty].length > 0)
+    ? gamesForLen[difficulty]
+    : (gamesForLen && gamesForLen.medium && gamesForLen.medium.length > 0)
+    ? gamesForLen.medium
+    : (gamesForLen && gamesForLen.easy && gamesForLen.easy.length > 0)
+    ? gamesForLen.easy
+    : null;
 
+  if (predefinedPool && predefinedPool.length > 0) {
+    const [fbStart, fbTarget] = predefinedPool[Math.floor(Math.random() * predefinedPool.length)];
+    const fbPath = findShortestPathBFS(fbStart, fbTarget);
+    return {
+      startWord: fbStart.toUpperCase(),
+      targetWord: fbTarget.toUpperCase(),
+      estimatedSteps: fbPath ? fbPath.length - 1 : (difficulty === "easy" ? 3 : difficulty === "medium" ? 5 : 7),
+      difficulty,
+      theme: null,
+      mode: "random",
+    };
+  }
+
+  // Extreme fallback if something is missing, strictly respecting wordLength
+  const anyWords = Array.from(lengthPool);
+  const fbStart = anyWords[0] || (wordLength === 3 ? "CAT" : wordLength === 5 ? "HEART" : wordLength === 6 ? "BETTER" : "COLD");
+  const fbTarget = anyWords[1] || (wordLength === 3 ? "DOG" : wordLength === 5 ? "HEADS" : wordLength === 6 ? "FASTER" : "WARM");
   return {
     startWord: fbStart.toUpperCase(),
     targetWord: fbTarget.toUpperCase(),
-    estimatedSteps: fbPath ? fbPath.length - 1 : 4,
+    estimatedSteps: 3,
     difficulty,
     theme: null,
     mode: "random",
@@ -268,8 +338,8 @@ export function validateMove(
   const curr = currentWord.trim().toLowerCase();
   const next = inputWord.trim().toLowerCase();
 
-  if (next.length !== 4) {
-    return { isValid: false, error: "Word must be exactly 4 letters." };
+  if (next.length !== curr.length) {
+    return { isValid: false, error: `Word must be exactly ${curr.length} letters.` };
   }
 
   if (!/^[a-z]+$/.test(next)) {
@@ -289,7 +359,7 @@ export function validateMove(
   }
 
   let diffIndex = -1;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < curr.length; i++) {
     if (curr[i] !== next[i]) {
       diffIndex = i;
       break;
@@ -325,7 +395,7 @@ export function getHint(currentWord: string, targetWord: string): HintResponse {
     nextBestWord = nextStep.toUpperCase();
     remainingSteps = optimalPath.length - 1;
 
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < curr.length; i++) {
       if (curr[i] !== nextStep[i]) {
         letterHint = `Change letter #${i + 1}: '${curr[i].toUpperCase()}' → '${nextStep[i].toUpperCase()}'`;
         break;

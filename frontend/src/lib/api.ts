@@ -9,6 +9,7 @@ import {
   MoveValidation,
   HintResponse,
   SolverResult,
+  WordLength,
 } from "./gameEngine";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
@@ -49,9 +50,10 @@ export async function checkBackendStatus(): Promise<{
 
 export async function fetchRandomPuzzle(
   difficulty: "easy" | "medium" | "hard",
-  theme?: string | null
+  theme?: string | null,
+  wordLength: WordLength = 4
 ): Promise<PuzzleState> {
-  if (isBackendAvailable) {
+  if (wordLength === 4 && isBackendAvailable) {
     try {
       const res = await fetch(`${API_BASE_URL}/api/puzzle/random`, {
         method: "POST",
@@ -63,20 +65,22 @@ export async function fetchRandomPuzzle(
       });
       if (res.ok) {
         const data = await res.json();
-        return {
-          startWord: data.start_word,
-          targetWord: data.target_word,
-          estimatedSteps: data.estimated_steps,
-          difficulty: data.difficulty,
-          theme: data.theme,
-          mode: "random",
-        };
+        if (data.start_word && data.target_word && data.start_word.length === 4 && data.target_word.length === 4) {
+          return {
+            startWord: data.start_word,
+            targetWord: data.target_word,
+            estimatedSteps: data.estimated_steps,
+            difficulty: data.difficulty,
+            theme: data.theme,
+            mode: "random",
+          };
+        }
       }
     } catch {
       // Fallback below
     }
   }
-  return generateRandomPuzzle(difficulty, theme);
+  return generateRandomPuzzle(difficulty, theme, wordLength);
 }
 
 export async function apiValidateMove(
@@ -84,7 +88,7 @@ export async function apiValidateMove(
   nextWord: string,
   targetWord?: string
 ): Promise<MoveValidation> {
-  if (isBackendAvailable) {
+  if (currentWord.length === 4 && isBackendAvailable) {
     try {
       const res = await fetch(`${API_BASE_URL}/api/validate`, {
         method: "POST",
@@ -116,7 +120,7 @@ export async function apiGetHint(
   currentWord: string,
   targetWord: string
 ): Promise<HintResponse> {
-  if (isBackendAvailable) {
+  if (currentWord.length === 4 && isBackendAvailable) {
     try {
       const res = await fetch(`${API_BASE_URL}/api/hint`, {
         method: "POST",
@@ -146,7 +150,7 @@ export async function apiSolvePuzzle(
   startWord: string,
   targetWord: string
 ): Promise<SolverResult> {
-  if (isBackendAvailable) {
+  if (startWord.length === 4 && isBackendAvailable) {
     try {
       const res = await fetch(`${API_BASE_URL}/api/solve`, {
         method: "POST",
@@ -173,3 +177,4 @@ export async function apiSolvePuzzle(
 }
 
 export { PREDEFINED_GAMES, THEMES_LIST };
+export type { WordLength };

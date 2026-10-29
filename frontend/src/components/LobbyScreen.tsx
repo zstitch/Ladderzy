@@ -20,19 +20,14 @@ import { UserStats } from "./StatsModal";
 type LobbyTheme = "paper" | "arcade";
 
 interface LobbyScreenProps {
-  mode: "random" | "classic" | "custom";
-  onSelectMode: (mode: "random" | "classic" | "custom") => void;
+  mode: "random" | "classic";
+  onSelectMode: (mode: "random" | "classic") => void;
   difficulty: "easy" | "medium" | "hard";
   onSelectDifficulty: (diff: "easy" | "medium" | "hard") => void;
   selectedTheme: string | null;
   onSelectTheme: (themeId: string | null) => void;
   completedClassicGames: Record<string, boolean>;
   onSelectClassicGame: (start: string, target: string, diff: "easy" | "medium" | "hard", index: number) => void;
-  customStart: string;
-  customTarget: string;
-  onCustomStartChange: (val: string) => void;
-  onCustomTargetChange: (val: string) => void;
-  onSolveCustom: () => void;
   stats: UserStats;
   onOpenRules: () => void;
   onOpenStats: () => void;
@@ -62,11 +57,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   onSelectTheme,
   completedClassicGames,
   onSelectClassicGame,
-  customStart,
-  customTarget,
-  onCustomStartChange,
-  onCustomTargetChange,
-  onSolveCustom,
   stats,
   onOpenRules,
   onOpenStats,
@@ -202,11 +192,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </div>
 
           {/* ── GAME MODE SEGMENTED BAR ── */}
-          <div className="grid grid-cols-3 gap-1.5 mb-5">
+          <div className="grid grid-cols-2 gap-1.5 mb-5">
             {([
               { id: "random", label: "Random", sub: "Endless", icon: Shuffle },
               { id: "classic", label: "Classic", sub: "15 Levels", icon: Trophy },
-              { id: "custom", label: "Custom", sub: "Solver", icon: Compass },
             ] as const).map((m) => {
               const isActive = mode === m.id;
               return (
@@ -329,54 +318,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     </button>
                   );
                 })}
-              </div>
-            </div>
-          )}
-
-          {/* CUSTOM */}
-          {mode === "custom" && (
-            <div className="space-y-4">
-              <p className={`text-xs ${mutedText}`}>
-                Enter any valid 4-letter words:
-              </p>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={`text-[11px] font-bold uppercase tracking-wider block mb-1.5 ${labelText}`}>
-                    Start
-                  </label>
-                  <input
-                    id="custom-start"
-                    type="text"
-                    maxLength={4}
-                    value={customStart}
-                    onChange={(e) => onCustomStartChange(e.target.value.toUpperCase())}
-                    placeholder="LEAD"
-                    className={`w-full rounded-lg px-3 py-2.5 font-mono text-center text-lg font-bold tracking-widest focus:outline-none ${inputStyle}`}
-                  />
-                </div>
-                <div>
-                  <label className={`text-[11px] font-bold uppercase tracking-wider block mb-1.5 ${labelText}`}>
-                    Target
-                  </label>
-                  <input
-                    id="custom-target"
-                    type="text"
-                    maxLength={4}
-                    value={customTarget}
-                    onChange={(e) => onCustomTargetChange(e.target.value.toUpperCase())}
-                    placeholder="GOLD"
-                    className={`w-full rounded-lg px-3 py-2.5 font-mono text-center text-lg font-bold tracking-widest focus:outline-none ${inputStyle}`}
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end">
-                <button
-                  onClick={onSolveCustom}
-                  className={`px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${solveBtn}`}
-                >
-                  <Wand2 className="w-3.5 h-3.5" />
-                  <span>Solve with BFS</span>
-                </button>
               </div>
             </div>
           )}

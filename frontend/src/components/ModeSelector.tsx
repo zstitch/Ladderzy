@@ -5,8 +5,8 @@ import { Sparkles, Trophy, Shuffle, Compass, CheckCircle2, ChevronRight, Play } 
 import { THEMES_LIST, PREDEFINED_GAMES } from "@/lib/gameEngine";
 
 interface ModeSelectorProps {
-  currentMode: "random" | "classic" | "custom";
-  onSelectMode: (mode: "random" | "classic" | "custom") => void;
+  currentMode: "random" | "classic";
+  onSelectMode: (mode: "random" | "classic") => void;
   difficulty: "easy" | "medium" | "hard";
   onSelectDifficulty: (diff: "easy" | "medium" | "hard") => void;
   selectedTheme: string | null;
@@ -14,12 +14,6 @@ interface ModeSelectorProps {
   onNewRandomPuzzle: () => void;
   onSelectClassicGame: (start: string, target: string, diff: "easy" | "medium" | "hard", index: number) => void;
   completedClassicGames: Record<string, boolean>;
-  customStart: string;
-  customTarget: string;
-  onCustomStartChange: (val: string) => void;
-  onCustomTargetChange: (val: string) => void;
-  onPlayCustom: () => void;
-  onSolveCustom: () => void;
 }
 
 export const ModeSelector: React.FC<ModeSelectorProps> = ({
@@ -32,17 +26,11 @@ export const ModeSelector: React.FC<ModeSelectorProps> = ({
   onNewRandomPuzzle,
   onSelectClassicGame,
   completedClassicGames,
-  customStart,
-  customTarget,
-  onCustomStartChange,
-  onCustomTargetChange,
-  onPlayCustom,
-  onSolveCustom,
 }) => {
   return (
     <div className="w-full max-w-2xl mx-auto glass-panel rounded-2xl p-3.5 sm:p-5 mb-5 shadow-2xl">
       {/* Primary Mode Tabs */}
-      <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-950/70 rounded-xl mb-4 border border-slate-800">
+      <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-950/70 rounded-xl mb-4 border border-slate-800">
         <button
           onClick={() => onSelectMode("random")}
           className={`py-2 px-2.5 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all ${
@@ -65,18 +53,6 @@ export const ModeSelector: React.FC<ModeSelectorProps> = ({
         >
           <Trophy className="w-3.5 h-3.5" />
           <span>Classic</span>
-        </button>
-
-        <button
-          onClick={() => onSelectMode("custom")}
-          className={`py-2 px-2.5 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all ${
-            currentMode === "custom"
-              ? "bg-gradient-to-r from-amber-600 to-rose-600 text-white shadow-md shadow-amber-600/30"
-              : "text-slate-400 hover:text-slate-200"
-          }`}
-        >
-          <Compass className="w-3.5 h-3.5" />
-          <span>Custom & Solver</span>
         </button>
       </div>
 
@@ -227,72 +203,6 @@ export const ModeSelector: React.FC<ModeSelectorProps> = ({
                 </button>
               );
             })}
-          </div>
-        </div>
-      )}
-
-      {/* CUSTOM & SOLVER MODE */}
-      {currentMode === "custom" && (
-        <div className="space-y-3.5 animate-pop">
-          <div className="text-xs text-slate-400">
-            Enter any two 4-letter English words to play your own custom ladder or let the BFS algorithm find the optimal shortest transformation path!
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-bold uppercase text-cyan-400 mb-1">
-                Start Word
-              </label>
-              <input
-                type="text"
-                maxLength={4}
-                value={customStart}
-                onChange={(e) =>
-                  onCustomStartChange(
-                    e.target.value.replace(/[^a-zA-Z]/g, "").toUpperCase()
-                  )
-                }
-                placeholder="COLD"
-                className="w-full py-2 px-3 rounded-xl bg-slate-900 border border-slate-700 text-white font-black text-center text-lg uppercase tracking-widest focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/30 outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold uppercase text-amber-400 mb-1">
-                Target Word
-              </label>
-              <input
-                type="text"
-                maxLength={4}
-                value={customTarget}
-                onChange={(e) =>
-                  onCustomTargetChange(
-                    e.target.value.replace(/[^a-zA-Z]/g, "").toUpperCase()
-                  )
-                }
-                placeholder="WARM"
-                className="w-full py-2 px-3 rounded-xl bg-slate-900 border border-slate-700 text-white font-black text-center text-lg uppercase tracking-widest focus:border-amber-400 focus:ring-2 focus:ring-amber-500/30 outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            <button
-              onClick={onPlayCustom}
-              disabled={customStart.length !== 4 || customTarget.length !== 4}
-              className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 text-white font-bold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-1.5"
-            >
-              <Play className="w-3.5 h-3.5" />
-              <span>Play This Ladder</span>
-            </button>
-
-            <button
-              onClick={onSolveCustom}
-              disabled={customStart.length !== 4 || customTarget.length !== 4}
-              className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:opacity-50 text-white font-bold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-1.5"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
-              <span>Solve with BFS</span>
-            </button>
           </div>
         </div>
       )}

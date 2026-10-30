@@ -146,7 +146,9 @@ export default function Home() {
   const [startWord, setStartWord] = useState<string>("COLD");
   const [targetWord, setTargetWord] = useState<string>("WARM");
   const [estimatedSteps, setEstimatedSteps] = useState<number>(4);
-  const [path, setPath] = useState<string[]>(["COLD"]);
+  const [stepHistory, setStepHistory] = useState<string[]>(["COLD"]);
+  const path = stepHistory;
+  const setPath = setStepHistory;
 
   // ── Input State ────────────────────────────────────────────────────────────
   const [currentInput, setCurrentInput] = useState<string[]>(Array(4).fill(""));
@@ -274,7 +276,7 @@ export default function Home() {
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
-    setPath([newStart]);
+    setStepHistory([newStart]);
     setCurrentInput(Array(len).fill(""));
     inputTileRefs.current = Array(len).fill(null);
     setFocusedIndex(0);
@@ -289,6 +291,10 @@ export default function Home() {
     setUsedSolution(false);
     setFinalScore(1000);
     setShowSolveConfirm(false);
+    setTimeout(() => {
+      inputTileRefs.current[0]?.focus();
+      mobileInputRef.current?.focus();
+    }, 10);
   // No wordLength dep: len is always passed explicitly
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -351,14 +357,24 @@ export default function Home() {
       let finalSteps = puzzle.estimatedSteps;
 
       // Strict guard: both start and target must match targetLength exactly
+      // and share at most 1 matching letter in the exact same index position
+      const countMatching = (s1: string, s2: string) => {
+        let count = 0;
+        for (let i = 0; i < Math.min(s1.length, s2.length); i++) {
+          if (s1[i].toUpperCase() === s2[i].toUpperCase()) count++;
+        }
+        return count;
+      };
+
       if (
         !finalStart ||
         !finalTarget ||
         finalStart.length !== targetLength ||
-        finalTarget.length !== targetLength
+        finalTarget.length !== targetLength ||
+        countMatching(finalStart, finalTarget) > 1
       ) {
         console.warn(
-          `Puzzle length mismatch! Expected ${targetLength}, got start=${finalStart?.length}, target=${finalTarget?.length}. Using curated fallback.`
+          `Puzzle length mismatch or >1 matching letters! Expected ${targetLength}, got start=${finalStart?.length}, target=${finalTarget?.length}. Using curated fallback.`
         );
         const { generateRandomPuzzle: fallbackGenerator } = await import("@/lib/gameEngine");
         const fallback = fallbackGenerator(targetDiff, theme ?? selectedTheme, targetLength);
@@ -487,15 +503,17 @@ export default function Home() {
 
   // ── Undo last move ─────────────────────────────────────────────────────────
   const handleUndo = useCallback(() => {
-    if (isWon || isGameOver || path.length <= 1) return;
+    if (isWon || isGameOver || stepHistory.length <= 1) return;
     sounds.playKeystroke();
-    const newPath = path.slice(0, -1);
-    setPath(newPath);
+    setStepHistory((prev) => prev.slice(0, -1));
     setCurrentInput(Array(wordLength).fill(""));
     setFocusedIndex(0);
     setErrorMessage(null);
-    mobileInputRef.current?.focus();
-  }, [isWon, isGameOver, path, wordLength]);
+    setTimeout(() => {
+      inputTileRefs.current[0]?.focus();
+      mobileInputRef.current?.focus();
+    }, 10);
+  }, [isWon, isGameOver, stepHistory.length, wordLength]);
 
   // ── Submit Move (accepts optional pre-captured input array for auto-submit) ──
   // We store the latest submit handler in a ref so auto-submit closures can call it.
@@ -597,6 +615,16 @@ export default function Home() {
       if (activeTag === "input" || activeTag === "textarea") return;
       if (isWon || isGameOver || isHintOpen || isVictoryOpen || isSolveOpen || isRulesOpen || isStatsOpen || showSolveConfirm) return;
 
+      // Undo shortcut: Ctrl+Z / Cmd+Z
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        handleUndo();
+        return;
+      }
+
+      // Ignore other modifier key combinations
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
       if (/^[a-zA-Z]$/.test(e.key)) {
         e.preventDefault();
         handleCharInput(e.key);
@@ -618,7 +646,7 @@ export default function Home() {
     window.addEventListener("keydown", handleGlobalKeyDown);
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
   }, [
-    handleCharInput, handleBackspaceInput, handleSubmitMove,
+    handleCharInput, handleBackspaceInput, handleSubmitMove, handleUndo,
     isWon, isGameOver, isHintOpen, isVictoryOpen, isSolveOpen, isRulesOpen, isStatsOpen, showSolveConfirm, wordLength,
   ]);
 
@@ -1037,7 +1065,7 @@ export default function Home() {
                     <span className="text-[9px] uppercase font-bold tracking-wider text-slate-400">STEPS</span>
                   </div>
                   <div className="text-[10px] text-slate-400 font-mono">
-                    goal: ~{estimatedSteps}
+                    opt ~{estimatedSteps}
                   </div>
                 </div>
               </div>
@@ -1205,49 +1233,83 @@ export default function Home() {
               </div>
             </div>
 
-            {/* ── LIVE LADDER TRAIL + UNDO ────────────────────────────── */}
-            {path.length > 1 && (
-              <div className="bg-[#0F172A]/50 border border-white/10 rounded-xl px-3.5 py-2.5">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse inline-block" />
-                    Your Ladder
-                  </span>
-                  <button
-                    id="btn-undo"
-                    onClick={handleUndo}
-                    disabled={isWon || isGameOver}
-                    className="flex items-center gap-1 text-[10px] font-bold text-sky-400 hover:text-sky-300 bg-sky-500/10 border border-sky-400/30 px-2 py-0.5 rounded-lg transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    title="Undo last move"
-                  >
-                    <Undo2 className="w-3 h-3" />
-                    Undo
-                  </button>
+            {/* ── LIVE STEP TRAIL BAR ─────────────────────────────────── */}
+            <div className="bg-[#0B101E]/55 backdrop-blur-md border border-white/10 rounded-xl px-3.5 py-2.5 shadow-inner">
+              {stepHistory.length === 1 ? (
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse shrink-0 shadow-[0_0_8px_rgba(56,189,248,0.5)]" />
+                    <span className="text-xs font-mono text-slate-300 truncate">
+                      Start at <span className="font-bold text-sky-300 px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/30">{startWord}</span> — type your 1st move below
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-slate-500 font-mono shrink-0 hidden sm:block">
+                    Target: <span className="text-amber-400 font-semibold">{targetWord}</span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs text-slate-300">
-                  {path.map((w, idx) => (
-                    <React.Fragment key={idx}>
-                      <span
-                        className={`font-mono font-bold px-2.5 py-1 rounded-lg whitespace-nowrap transition-all ${
-                          idx === path.length - 1
-                            ? "bg-sky-500/20 text-sky-300 border border-sky-400/50 shadow-[0_0_8px_rgba(56,189,248,0.2)]"
-                            : idx === 0
-                            ? "text-slate-400 bg-white/5 border border-white/10"
-                            : "text-slate-300 bg-white/5 border border-white/10"
-                        }`}
-                      >
-                        {w}
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse shrink-0 shadow-[0_0_6px_#f59e0b]" />
+                      <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+                        Live Step Trail ({stepsTaken} {stepsTaken === 1 ? "step" : "steps"})
                       </span>
-                      {idx < path.length - 1 && <ArrowRight className="w-3 h-3 text-slate-600 shrink-0" />}
-                    </React.Fragment>
-                  ))}
-                  <span className="text-slate-600 font-mono mx-1">→</span>
-                  <span className="font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300/70 border border-amber-400/30 border-dashed whitespace-nowrap">
-                    {targetWord}
-                  </span>
+                    </div>
+                    {!isWon && !isGameOver && (
+                      <span className="text-[9px] text-slate-500 font-mono hidden sm:inline">
+                        Press Ctrl+Z to undo
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs text-slate-300 scrollbar-none flex-wrap sm:flex-nowrap">
+                    {stepHistory.map((word, idx) => {
+                      const isFirst = idx === 0;
+                      const isCurrent = idx === stepHistory.length - 1;
+                      return (
+                        <React.Fragment key={idx}>
+                          <span
+                            className={`font-mono font-bold px-2.5 py-1 rounded-lg whitespace-nowrap text-xs transition-all flex items-center gap-1 ${
+                              isCurrent
+                                ? "bg-amber-500/20 text-amber-200 border-2 border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.35)] scale-105"
+                                : isFirst
+                                ? "bg-sky-500/15 text-sky-300 border border-sky-400/35 shadow-[0_0_8px_rgba(56,189,248,0.15)]"
+                                : "bg-white/5 text-slate-300 border border-white/10 hover:border-white/20"
+                            }`}
+                          >
+                            {word}
+                            {isCurrent && <span className="text-[8px] text-amber-400 font-sans uppercase tracking-tight ml-0.5">• active</span>}
+                          </span>
+                          {idx < stepHistory.length - 1 && (
+                            <ArrowRight className="w-3 h-3 text-slate-600 shrink-0 mx-0.5" />
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+
+                    <span className="text-slate-600 font-mono mx-0.5">→</span>
+                    <span className="font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-300/70 border border-amber-400/30 border-dashed whitespace-nowrap text-xs">
+                      {targetWord}
+                    </span>
+
+                    {/* ↩ Undo button at the end of the Step Trail */}
+                    {!isWon && !isGameOver && (
+                      <button
+                        id="btn-undo"
+                        onClick={handleUndo}
+                        className="ml-auto sm:ml-2 flex items-center gap-1 text-xs font-bold text-sky-300 hover:text-white bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 hover:border-sky-400/70 px-2.5 py-1 rounded-lg transition-all cursor-pointer shadow-sm active:scale-95 whitespace-nowrap shrink-0"
+                        title="Undo last move (Ctrl+Z)"
+                        aria-label="Undo last move"
+                      >
+                        <Undo2 className="w-3.5 h-3.5" />
+                        <span>↩ Undo</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
 
             {/* ── YOUR NEXT MOVE INPUT BOX ────────────────────────────── */}
             <div className="bg-[#0F172A]/60 border border-white/10 rounded-xl p-4 shadow-md">

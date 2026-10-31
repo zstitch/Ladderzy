@@ -530,7 +530,7 @@ export default function Home() {
       return;
     }
 
-    const currentWord = path[path.length - 1];
+    const currentWord = stepHistory[stepHistory.length - 1];
     const validation = await apiValidateMove(currentWord, fullWord, targetWord);
 
     if (!validation.isValid) {
@@ -548,9 +548,9 @@ export default function Home() {
     setTimeout(() => setSuccessGlow(false), 600);
 
     const newWord = validation.word!;
-    const newPath = [...path, newWord];
+    const newStepHistory = [...stepHistory, newWord];
 
-    setPath(newPath);
+    setStepHistory(newStepHistory);
     setCurrentInput(Array(wordLength).fill(""));
     setFocusedIndex(0);
     setErrorMessage(null);
@@ -566,7 +566,7 @@ export default function Home() {
       setTimerActive(false);
       sounds.playVictory();
 
-      const movesUsed = newPath.length - 1;
+      const movesUsed = newStepHistory.length - 1;
       const isOptimal = movesUsed <= estimatedSteps;
       updateStats(true, isOptimal);
 
@@ -1233,82 +1233,78 @@ export default function Home() {
               </div>
             </div>
 
-            {/* ── LIVE STEP TRAIL BAR ─────────────────────────────────── */}
+            {/* ── LIVE STEP HISTORY TRAIL ─────────────────────────────── */}
             <div className="bg-[#0B101E]/55 backdrop-blur-md border border-white/10 rounded-xl px-3.5 py-2.5 shadow-inner">
-              {stepHistory.length === 1 ? (
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse shrink-0 shadow-[0_0_8px_rgba(56,189,248,0.5)]" />
-                    <span className="text-xs font-mono text-slate-300 truncate">
-                      Start at <span className="font-bold text-sky-300 px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/30">{startWord}</span> — type your 1st move below
-                    </span>
-                  </div>
-                  <div className="text-[10px] text-slate-500 font-mono shrink-0 hidden sm:block">
-                    Target: <span className="text-amber-400 font-semibold">{targetWord}</span>
-                  </div>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse shrink-0 shadow-[0_0_6px_#f59e0b]" />
+                  <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+                    STEP HISTORY ({stepsTaken} {stepsTaken === 1 ? "step" : "steps"})
+                  </span>
                 </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse shrink-0 shadow-[0_0_6px_#f59e0b]" />
-                      <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
-                        Live Step Trail ({stepsTaken} {stepsTaken === 1 ? "step" : "steps"})
-                      </span>
-                    </div>
-                    {!isWon && !isGameOver && (
-                      <span className="text-[9px] text-slate-500 font-mono hidden sm:inline">
-                        Press Ctrl+Z to undo
-                      </span>
-                    )}
-                  </div>
+                {stepHistory.length > 1 && !isWon && !isGameOver && (
+                  <span className="text-[9px] text-slate-500 font-mono hidden sm:inline">
+                    Ctrl+Z to undo
+                  </span>
+                )}
+                {stepHistory.length === 1 && (
+                  <span className="text-[10px] text-slate-400 font-mono italic">
+                    Type 1st move below
+                  </span>
+                )}
+              </div>
 
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs text-slate-300 scrollbar-none flex-wrap sm:flex-nowrap">
-                    {stepHistory.map((word, idx) => {
-                      const isFirst = idx === 0;
-                      const isCurrent = idx === stepHistory.length - 1;
-                      return (
-                        <React.Fragment key={idx}>
-                          <span
-                            className={`font-mono font-bold px-2.5 py-1 rounded-lg whitespace-nowrap text-xs transition-all flex items-center gap-1 ${
-                              isCurrent
-                                ? "bg-amber-500/20 text-amber-200 border-2 border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.35)] scale-105"
-                                : isFirst
-                                ? "bg-sky-500/15 text-sky-300 border border-sky-400/35 shadow-[0_0_8px_rgba(56,189,248,0.15)]"
-                                : "bg-white/5 text-slate-300 border border-white/10 hover:border-white/20"
-                            }`}
-                          >
-                            {word}
-                            {isCurrent && <span className="text-[8px] text-amber-400 font-sans uppercase tracking-tight ml-0.5">• active</span>}
+              {/* Breadcrumb pills chain */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs text-slate-300 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
+                {stepHistory.map((word, idx) => {
+                  const isFirst = idx === 0;
+                  const isCurrent = idx === stepHistory.length - 1;
+
+                  let pillStyle = "bg-white/5 text-slate-300 border border-white/10 hover:border-white/20";
+                  if (isCurrent && !isFirst) {
+                    pillStyle = "bg-amber-500/20 text-amber-300 border-2 border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.4)] scale-105 font-bold";
+                  } else if (isFirst && isCurrent) {
+                    pillStyle = "bg-sky-500/20 text-sky-200 border-2 border-sky-400 shadow-[0_0_12px_rgba(56,189,248,0.35)] font-bold";
+                  } else if (isFirst) {
+                    pillStyle = "bg-sky-500/15 text-sky-300 border border-sky-400/50 shadow-[0_0_8px_rgba(56,189,248,0.2)] font-bold";
+                  }
+
+                  return (
+                    <React.Fragment key={idx}>
+                      <span className={`font-mono px-2.5 py-1 rounded-lg whitespace-nowrap text-xs transition-all flex items-center gap-1 shrink-0 ${pillStyle}`}>
+                        {word}
+                        {isCurrent && (
+                          <span className={`text-[8px] font-sans uppercase tracking-tight ml-0.5 ${isFirst ? "text-sky-300" : "text-amber-400"}`}>
+                            • active
                           </span>
-                          {idx < stepHistory.length - 1 && (
-                            <ArrowRight className="w-3 h-3 text-slate-600 shrink-0 mx-0.5" />
-                          )}
-                        </React.Fragment>
-                      );
-                    })}
+                        )}
+                      </span>
+                      {idx < stepHistory.length - 1 && (
+                        <ArrowRight className="w-3 h-3 text-slate-600 shrink-0 mx-0.5" />
+                      )}
+                    </React.Fragment>
+                  );
+                })}
 
-                    <span className="text-slate-600 font-mono mx-0.5">→</span>
-                    <span className="font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-300/70 border border-amber-400/30 border-dashed whitespace-nowrap text-xs">
-                      {targetWord}
-                    </span>
+                <span className="text-slate-600 font-mono mx-0.5 shrink-0">→</span>
+                <span className="font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-300/70 border border-amber-400/30 border-dashed whitespace-nowrap text-xs shrink-0">
+                  {targetWord}
+                </span>
 
-                    {/* ↩ Undo button at the end of the Step Trail */}
-                    {!isWon && !isGameOver && (
-                      <button
-                        id="btn-undo"
-                        onClick={handleUndo}
-                        className="ml-auto sm:ml-2 flex items-center gap-1 text-xs font-bold text-sky-300 hover:text-white bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 hover:border-sky-400/70 px-2.5 py-1 rounded-lg transition-all cursor-pointer shadow-sm active:scale-95 whitespace-nowrap shrink-0"
-                        title="Undo last move (Ctrl+Z)"
-                        aria-label="Undo last move"
-                      >
-                        <Undo2 className="w-3.5 h-3.5" />
-                        <span>↩ Undo</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
+                {/* ↩ Undo button at the end of the Step History trail */}
+                {stepHistory.length > 1 && !isWon && !isGameOver && (
+                  <button
+                    id="btn-undo"
+                    onClick={handleUndo}
+                    className="ml-auto sm:ml-2 flex items-center gap-1 text-xs font-bold text-sky-300 hover:text-white bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 hover:border-sky-400/70 px-2.5 py-1 rounded-lg transition-all cursor-pointer shadow-sm active:scale-95 whitespace-nowrap shrink-0"
+                    title="Undo last move (Ctrl+Z)"
+                    aria-label="Undo last move"
+                  >
+                    <Undo2 className="w-3.5 h-3.5" />
+                    <span>↩ Undo</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* ── YOUR NEXT MOVE INPUT BOX ────────────────────────────── */}

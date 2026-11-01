@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import confetti from "canvas-confetti";
-import { Trophy, Star, Sparkles, ArrowRight, Share2, Check, Medal, Timer, Lightbulb } from "lucide-react";
+import { Trophy, Star, Sparkles, ArrowRight, Share2, Check, Medal, Timer, Lightbulb, Swords } from "lucide-react";
 
 interface VictoryModalProps {
   isOpen: boolean;
@@ -14,6 +14,12 @@ interface VictoryModalProps {
   usedSolution: boolean;
   onNextPuzzle: () => void;
   onPlayAgain: () => void;
+  challengeDuel?: {
+    challengerName: string;
+    challengerScore: number;
+  } | null;
+  onShareChallenge?: () => void;
+  copiedChallenge?: boolean;
 }
 
 export const VictoryModal: React.FC<VictoryModalProps> = ({
@@ -26,6 +32,9 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   usedSolution,
   onNextPuzzle,
   onPlayAgain,
+  challengeDuel,
+  onShareChallenge,
+  copiedChallenge,
 }) => {
   const [copied, setCopied] = useState(false);
 
@@ -125,7 +134,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
         </div>
 
         {/* Rating label */}
-        <div className="text-xs font-bold px-3 py-1.5 rounded-full inline-flex items-center gap-1.5 bg-[#0F1629]/80 border border-amber-400/30 text-amber-300 mb-4 shadow-sm">
+        <div className="text-xs font-bold px-3 py-1.5 rounded-full inline-flex items-center gap-1.5 bg-[#0F1629]/80 border border-amber-400/30 text-amber-300 mb-3 shadow-sm">
           {usedSolution ? (
             <span>Solution viewed — score not counted</span>
           ) : isOptimal ? (
@@ -134,6 +143,36 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             <span>Solved in {movesUsed} moves (Optimal: ~{estimatedSteps} steps)</span>
           )}
         </div>
+
+        {/* Challenge Duel Outcome Card */}
+        {challengeDuel && (
+          <div className={`p-3 rounded-2xl border mb-3 text-center transition-all ${
+            (finalScore ?? 0) > challengeDuel.challengerScore
+              ? "bg-emerald-500/15 border-emerald-400/50 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.2)]"
+              : (finalScore ?? 0) === challengeDuel.challengerScore
+              ? "bg-sky-500/15 border-sky-400/50 text-sky-300 shadow-[0_0_20px_rgba(56,189,248,0.2)]"
+              : "bg-amber-500/15 border-amber-400/40 text-amber-300 shadow-[0_0_20px_rgba(245,158,11,0.15)]"
+          }`}>
+            <div className="text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5">
+              {(finalScore ?? 0) > challengeDuel.challengerScore ? (
+                <><Trophy className="w-4 h-4 text-emerald-400" /> DUEL VICTORY!</>
+              ) : (finalScore ?? 0) === challengeDuel.challengerScore ? (
+                <><Swords className="w-4 h-4 text-sky-400" /> DUEL TIED!</>
+              ) : (
+                <><Swords className="w-4 h-4 text-amber-400" /> CLOSE MATCH!</>
+              )}
+            </div>
+            <div className="text-[11px] mt-1 font-medium">
+              {(finalScore ?? 0) > challengeDuel.challengerScore ? (
+                <>You defeated <strong className="text-white">{challengeDuel.challengerName}</strong>! ({finalScore} vs {challengeDuel.challengerScore} pts)</>
+              ) : (finalScore ?? 0) === challengeDuel.challengerScore ? (
+                <>You matched <strong className="text-white">{challengeDuel.challengerName}</strong>&apos;s score ({finalScore} pts)!</>
+              ) : (
+                <><strong className="text-white">{challengeDuel.challengerName}</strong> still leads with {challengeDuel.challengerScore} pts (you: {finalScore ?? 0} pts).</>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Hints used indicator */}
         {hintsUsed > 0 && (
@@ -163,20 +202,36 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
         </div>
 
         {/* Action Buttons */}
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            onClick={handleShare}
-            className="py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 hover:text-white font-bold text-xs flex items-center justify-center gap-1.5 border border-white/10 transition-all active:scale-95 cursor-pointer"
-          >
-            {copied ? (
-              <><Check className="w-4 h-4 text-emerald-400" /><span className="text-emerald-400">Copied!</span></>
-            ) : (
-              <><Share2 className="w-4 h-4 text-amber-400" /><span>Share Path</span></>
+        <div className="flex flex-col gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5">
+            {onShareChallenge && (
+              <button
+                onClick={onShareChallenge}
+                className="py-2.5 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 hover:text-white font-bold text-xs flex items-center justify-center gap-1.5 border border-sky-400/30 transition-all active:scale-95 cursor-pointer shadow-sm"
+              >
+                {copiedChallenge ? (
+                  <><Check className="w-4 h-4 text-emerald-400" /><span className="text-emerald-400">Copied!</span></>
+                ) : (
+                  <><Swords className="w-4 h-4 text-sky-400" /><span>⚔️ Challenge</span></>
+                )}
+              </button>
             )}
-          </button>
+            <button
+              onClick={handleShare}
+              className={`py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 hover:text-white font-bold text-xs flex items-center justify-center gap-1.5 border border-white/10 transition-all active:scale-95 cursor-pointer ${
+                onShareChallenge ? "" : "col-span-2"
+              }`}
+            >
+              {copied ? (
+                <><Check className="w-4 h-4 text-emerald-400" /><span className="text-emerald-400">Copied!</span></>
+              ) : (
+                <><Share2 className="w-4 h-4 text-amber-400" /><span>Share Path</span></>
+              )}
+            </button>
+          </div>
           <button
             onClick={onNextPuzzle}
-            className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#D99B38] via-[#E5A93C] to-[#D99B38] hover:brightness-110 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-amber-500/25 transition-all active:scale-95 cursor-pointer"
+            className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#D99B38] via-[#E5A93C] to-[#D99B38] hover:brightness-110 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-amber-500/25 transition-all active:scale-95 cursor-pointer"
           >
             <span>Next Puzzle</span>
             <ArrowRight className="w-4 h-4" />

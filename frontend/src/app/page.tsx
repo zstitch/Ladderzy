@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Trophy,
   Gamepad2,
@@ -23,6 +24,8 @@ import {
   Medal,
   Undo2,
   AlertTriangle,
+  Swords,
+  Check,
 } from "lucide-react";
 
 import { HintModal } from "@/components/HintModal";
@@ -134,7 +137,23 @@ function RankBadge({ rank }: { rank: number }) {
   return <span className="text-[11px] font-bold text-slate-400 font-mono">#{rank}</span>;
 }
 
-export default function Home() {
+// ─── Challenge Duel Interface ─────────────────────────────────────────────────
+export interface ChallengeDuel {
+  challengerName: string;
+  challengerScore: number;
+  startWord: string;
+  targetWord: string;
+  wordLength: WordLength;
+}
+
+function WordLadderGame() {
+  const searchParams = useSearchParams();
+
+  // ── Duel Challenge State ───────────────────────────────────────────────────
+  const [challengeDuel, setChallengeDuel] = useState<ChallengeDuel | null>(null);
+  const [challengeToast, setChallengeToast] = useState<string | null>(null);
+  const [copiedChallenge, setCopiedChallenge] = useState<boolean>(false);
+
   // ── Mode & Config ──────────────────────────────────────────────────────────
   const [mode, setMode] = useState<"random" | "classic">("random");
   const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">("medium");
@@ -349,6 +368,7 @@ export default function Home() {
       wordLengthRef.current = targetLength;
       setWordLength(targetLength);
       setDifficulty(targetDiff);
+      setChallengeDuel(null);
 
       const puzzle = await fetchRandomPuzzle(targetDiff, theme ?? selectedTheme, targetLength);
 
@@ -399,14 +419,106 @@ export default function Home() {
     [generateNewPuzzle]
   );
 
-  // ── First load — fires ONCE, never re-fires when generateNewPuzzle changes ──
+  // ── First load — fires ONCE, checks for URL challenge params ────────────────
   const initializedRef = useRef(false);
   useEffect(() => {
     if (initializedRef.current) return;
     initializedRef.current = true;
+
+    // Read challenge duel query parameters: ?start=COLD&end=WARM&by=Zeynep&score=910&len=4
+    const startParam = searchParams.get("start");
+    const endParam = searchParams.get("end") || searchParams.get("target");
+    const byParam = searchParams.get("by");
+    const scoreParam = searchParams.get("score");
+    const lenParam = searchParams.get("len");
+
+    if (startParam && endParam) {
+      const cleanStart = startParam.trim().toUpperCase();
+      const cleanEnd = endParam.trim().toUpperCase();
+      const rawLen = lenParam ? parseInt(lenParam, 10) : cleanStart.length;
+      const detectedLen = (rawLen === 3 || rawLen === 4 || rawLen === 5 ? rawLen : cleanStart.length) as WordLength;
+
+      if (
+        (detectedLen === 3 || detectedLen === 4 || detectedLen === 5) &&
+        cleanStart.length === detectedLen &&
+        cleanEnd.length === detectedLen &&
+        isValidWord(cleanStart, detectedLen) &&
+        isValidWord(cleanEnd, detectedLen)
+      ) {
+        const bfsPath = findShortestPathBFS(cleanStart, cleanEnd);
+        if (bfsPath && bfsPath.length > 1) {
+          const parsedScore = scoreParam ? parseInt(scoreParam, 10) : 800;
+          const challengerScore = isNaN(parsedScore) ? 800 : parsedScore;
+          const challengerName = byParam ? decodeURIComponent(byParam.trim()) : "A Friend";
+
+          setChallengeDuel({
+            challengerName,
+            challengerScore,
+            startWord: cleanStart,
+            targetWord: cleanEnd,
+            wordLength: detectedLen,
+          });
+
+          wordLengthRef.current = detectedLen;
+          setWordLength(detectedLen);
+          setStartWord(cleanStart);
+          setTargetWord(cleanEnd);
+          setEstimatedSteps(bfsPath.length - 1);
+          resetGameState(cleanStart, detectedLen);
+          return;
+        }
+      }
+    }
+
+    // Default: generate standard puzzle
     generateNewPuzzle(4, "medium");
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [searchParams]);
+
+  // ── Share Challenge Link Handler ───────────────────────────────────────────
+  const handleShareChallenge = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const scoreToBeat = finalScore !== null && finalScore > 0 ? finalScore : liveScore;
+    const currentLen = wordLengthRef.current;
+    const currentStart = startWord;
+    const currentTarget = targetWord;
+    const name = playerName || "A Friend";
+
+    const params = new URLSearchParams({
+      start: currentStart,
+      end: currentTarget,
+      by: name,
+      score: scoreToBeat.toString(),
+      len: currentLen.toString(),
+    });
+
+    const shareUrl = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+
+    if (navigator.share) {
+      navigator.share({
+        title: "Word Ladder PRO - Friend Duel Challenge!",
+        text: `⚔️ I scored ${scoreToBeat} pts on Word Ladder PRO (${currentStart} ➔ ${currentTarget})! Can you beat my score?`,
+        url: shareUrl,
+      }).then(() => {
+        setChallengeToast("⚔️ Duel link shared!");
+        setTimeout(() => setChallengeToast(null), 3000);
+      }).catch(() => {
+        // Share cancelled by user
+      });
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(shareUrl).then(() => {
+        setCopiedChallenge(true);
+        setChallengeToast("⚔️ Duel link copied to clipboard!");
+        setTimeout(() => {
+          setCopiedChallenge(false);
+          setChallengeToast(null);
+        }, 3000);
+      }).catch(() => {
+        setChallengeToast("Failed to copy link");
+        setTimeout(() => setChallengeToast(null), 2000);
+      });
+    }
+  }, [finalScore, liveScore, startWord, targetWord, playerName]);
 
   // ── Restart round ──────────────────────────────────────────────────────────
   const handleRestartRound = () => {
@@ -775,6 +887,14 @@ export default function Home() {
   // ─── RENDER ────────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen w-full relative overflow-x-hidden text-slate-100 select-none bg-[url('/bg.png')] bg-cover bg-center bg-no-repeat bg-fixed flex flex-col justify-between">
+      {/* Toast Alert */}
+      {challengeToast && (
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-slate-900/95 border border-sky-400/50 text-sky-200 text-xs font-bold shadow-[0_10px_35px_rgba(0,0,0,0.8),0_0_20px_rgba(56,189,248,0.3)] backdrop-blur-xl flex items-center gap-2 animate-pop">
+          <Swords className="w-4 h-4 text-sky-400" />
+          <span>{challengeToast}</span>
+        </div>
+      )}
+
       {/* Atmospheric overlay */}
       <div className="fixed inset-0 bg-gradient-to-b from-[#070A12]/40 via-transparent to-[#070A12]/50 pointer-events-none z-0" />
 
@@ -1050,6 +1170,35 @@ export default function Home() {
 
         {/* ═══ COLUMN 2: CENTER GAME BOARD ═════════════════════════════════ */}
         <section className="col-span-12 lg:col-span-6">
+          {/* ── CHALLENGE DUEL OPPONENT BANNER ──────────────────────── */}
+          {challengeDuel && (
+            <div className="mb-3 p-3 sm:p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/20 via-sky-500/15 to-purple-500/20 border border-amber-400/40 backdrop-blur-xl shadow-[0_4px_24px_rgba(245,158,11,0.2)] flex items-center justify-between gap-3 animate-pop">
+              <div className="flex items-center gap-3 text-left">
+                <div className="w-8 h-8 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center shrink-0 shadow-inner">
+                  <Swords className="w-4 h-4 text-amber-300" />
+                </div>
+                <div>
+                  <div className="text-[11px] font-black text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <span>Friend Duel</span>
+                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-400/20 text-amber-200 border border-amber-400/30 font-mono font-bold">
+                      Target: {challengeDuel.challengerScore} pts
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-300 font-medium">
+                    Challenged by <strong className="text-white">{challengeDuel.challengerName}</strong>! Can you beat their score?
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={() => setChallengeDuel(null)}
+                title="Dismiss Duel Banner"
+                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors text-xs cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
           <div className="bg-[#0B101E]/55 backdrop-blur-xl border border-amber-400/35 rounded-2xl shadow-[0_12px_45px_rgba(0,0,0,0.6),0_0_25px_rgba(245,158,11,0.08)] p-5 space-y-4">
 
             {/* ── TOP HUD BAR: STEPS / TIME / SCORE ─────────────────── */}
@@ -1127,6 +1276,16 @@ export default function Home() {
                   >
                     <Eye className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">Solution</span>
+                  </button>
+
+                  <button
+                    id="btn-duel"
+                    onClick={handleShareChallenge}
+                    className="bg-sky-500/15 border border-sky-400/40 text-sky-300 hover:bg-sky-500/25 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
+                    title="Challenge a friend with this puzzle"
+                  >
+                    <Swords className="w-3.5 h-3.5 text-sky-400" />
+                    <span className="hidden sm:inline">Duel</span>
                   </button>
                 </div>
               </div>
@@ -1602,6 +1761,9 @@ export default function Home() {
         usedSolution={usedSolution}
         onNextPuzzle={() => { setIsVictoryOpen(false); generateNewPuzzle(wordLengthRef.current, difficulty); }}
         onPlayAgain={() => { setIsVictoryOpen(false); handleRestartRound(); }}
+        challengeDuel={challengeDuel}
+        onShareChallenge={handleShareChallenge}
+        copiedChallenge={copiedChallenge}
       />
 
       <SolveModal
@@ -1621,5 +1783,19 @@ export default function Home() {
         onResetStats={handleResetStats}
       />
     </div>
+  );
+}
+
+export default function Home() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="min-h-screen bg-[#0B0E17] flex items-center justify-center text-slate-400 font-mono text-xs">
+          Loading Word Ladder PRO...
+        </div>
+      }
+    >
+      <WordLadderGame />
+    </React.Suspense>
   );
 }

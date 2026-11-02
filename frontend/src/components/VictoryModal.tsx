@@ -212,7 +212,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                 {copiedChallenge ? (
                   <><Check className="w-4 h-4 text-emerald-400" /><span className="text-emerald-400">Copied!</span></>
                 ) : (
-                  <><Swords className="w-4 h-4 text-sky-400" /><span>⚔️ Challenge</span></>
+                  <><Swords className="w-4 h-4 text-sky-400" /><span>⚔️ Duel Code</span></>
                 )}
               </button>
             )}

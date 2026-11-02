@@ -33,6 +33,8 @@ import { VictoryModal } from "@/components/VictoryModal";
 import { SolveModal } from "@/components/SolveModal";
 import { RulesModal } from "@/components/RulesModal";
 import { StatsModal, UserStats } from "@/components/StatsModal";
+import { DuelModal } from "@/components/DuelModal";
+import { decodeDuelCode, encodeDuelCode, DecodedDuel } from "@/lib/duelCodec";
 
 import {
   checkBackendStatus,
@@ -144,6 +146,7 @@ export interface ChallengeDuel {
   startWord: string;
   targetWord: string;
   wordLength: WordLength;
+  roomCode?: string;
 }
 
 function WordLadderGame() {
@@ -153,6 +156,8 @@ function WordLadderGame() {
   const [challengeDuel, setChallengeDuel] = useState<ChallengeDuel | null>(null);
   const [challengeToast, setChallengeToast] = useState<string | null>(null);
   const [copiedChallenge, setCopiedChallenge] = useState<boolean>(false);
+  const [isDuelModalOpen, setIsDuelModalOpen] = useState<boolean>(false);
+  const [duelModalInitialTab, setDuelModalInitialTab] = useState<"share" | "join">("share");
 
   // ── Mode & Config ──────────────────────────────────────────────────────────
   const [mode, setMode] = useState<"random" | "classic">("random");
@@ -425,7 +430,34 @@ function WordLadderGame() {
     if (initializedRef.current) return;
     initializedRef.current = true;
 
-    // Read challenge duel query parameters: ?start=COLD&end=WARM&by=Zeynep&score=910&len=4
+    // 1. Check for 6-character room code / duel parameter (?duel=10HGU4 or ?code=10HGU4)
+    const duelParam = searchParams.get("duel") || searchParams.get("code") || searchParams.get("room");
+    if (duelParam) {
+      const decoded = decodeDuelCode(duelParam);
+      if (decoded) {
+        const bfsPath = findShortestPathBFS(decoded.startWord, decoded.targetWord);
+        if (bfsPath && bfsPath.length > 1) {
+          setChallengeDuel({
+            challengerName: `Room #${decoded.code}`,
+            challengerScore: decoded.score,
+            startWord: decoded.startWord,
+            targetWord: decoded.targetWord,
+            wordLength: decoded.wordLength,
+            roomCode: decoded.code,
+          });
+
+          wordLengthRef.current = decoded.wordLength;
+          setWordLength(decoded.wordLength);
+          setStartWord(decoded.startWord);
+          setTargetWord(decoded.targetWord);
+          setEstimatedSteps(bfsPath.length - 1);
+          resetGameState(decoded.startWord, decoded.wordLength);
+          return;
+        }
+      }
+    }
+
+    // 2. Read legacy challenge duel query parameters: ?start=COLD&end=WARM&by=Zeynep&score=910&len=4
     const startParam = searchParams.get("start");
     const endParam = searchParams.get("end") || searchParams.get("target");
     const byParam = searchParams.get("by");
@@ -475,50 +507,47 @@ function WordLadderGame() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
-  // ── Share Challenge Link Handler ───────────────────────────────────────────
-  const handleShareChallenge = useCallback(() => {
-    if (typeof window === "undefined") return;
-    const scoreToBeat = finalScore !== null && finalScore > 0 ? finalScore : liveScore;
-    const currentLen = wordLengthRef.current;
-    const currentStart = startWord;
-    const currentTarget = targetWord;
-    const name = playerName || "A Friend";
+  // ── In-Game Duel Modal Handlers (Jackbox-Style 6-Character Room Codes) ──────
+  const handleOpenShareDuel = useCallback(() => {
+    setDuelModalInitialTab("share");
+    setIsDuelModalOpen(true);
+  }, []);
 
-    const params = new URLSearchParams({
-      start: currentStart,
-      end: currentTarget,
-      by: name,
-      score: scoreToBeat.toString(),
-      len: currentLen.toString(),
-    });
+  const handleOpenJoinDuel = useCallback(() => {
+    setDuelModalInitialTab("join");
+    setIsDuelModalOpen(true);
+  }, []);
 
-    const shareUrl = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+  const handleJoinDuelFromModal = useCallback(
+    (duel: DecodedDuel) => {
+      const bfsPath = findShortestPathBFS(duel.startWord, duel.targetWord);
+      if (!bfsPath || bfsPath.length <= 1) {
+        setChallengeToast("Unsolvable puzzle pair");
+        setTimeout(() => setChallengeToast(null), 2500);
+        return;
+      }
 
-    if (navigator.share) {
-      navigator.share({
-        title: "Word Ladder PRO - Friend Duel Challenge!",
-        text: `⚔️ I scored ${scoreToBeat} pts on Word Ladder PRO (${currentStart} ➔ ${currentTarget})! Can you beat my score?`,
-        url: shareUrl,
-      }).then(() => {
-        setChallengeToast("⚔️ Duel link shared!");
-        setTimeout(() => setChallengeToast(null), 3000);
-      }).catch(() => {
-        // Share cancelled by user
+      setChallengeDuel({
+        challengerName: `Room #${duel.code}`,
+        challengerScore: duel.score,
+        startWord: duel.startWord,
+        targetWord: duel.targetWord,
+        wordLength: duel.wordLength,
+        roomCode: duel.code,
       });
-    } else if (navigator.clipboard) {
-      navigator.clipboard.writeText(shareUrl).then(() => {
-        setCopiedChallenge(true);
-        setChallengeToast("⚔️ Duel link copied to clipboard!");
-        setTimeout(() => {
-          setCopiedChallenge(false);
-          setChallengeToast(null);
-        }, 3000);
-      }).catch(() => {
-        setChallengeToast("Failed to copy link");
-        setTimeout(() => setChallengeToast(null), 2000);
-      });
-    }
-  }, [finalScore, liveScore, startWord, targetWord, playerName]);
+
+      wordLengthRef.current = duel.wordLength;
+      setWordLength(duel.wordLength);
+      setStartWord(duel.startWord);
+      setTargetWord(duel.targetWord);
+      setEstimatedSteps(bfsPath.length - 1);
+      resetGameState(duel.startWord, duel.wordLength);
+
+      setChallengeToast(`⚔️ Entered Duel Room #${duel.code}!`);
+      setTimeout(() => setChallengeToast(null), 3000);
+    },
+    [resetGameState]
+  );
 
   // ── Restart round ──────────────────────────────────────────────────────────
   const handleRestartRound = () => {
@@ -938,6 +967,17 @@ function WordLadderGame() {
             </button>
 
             <button
+              id="btn-join-code-nav"
+              onClick={handleOpenJoinDuel}
+              className="bg-[#0F1526]/55 backdrop-blur-md border border-sky-400/40 rounded-xl px-2.5 py-2 text-sky-300 hover:border-sky-400/70 hover:text-white transition-all cursor-pointer shadow-sm flex items-center gap-1.5 text-xs font-bold"
+              title="Join a Friend's Duel Code"
+              aria-label="Join Room Code"
+            >
+              <Swords className="w-3.5 h-3.5 text-sky-400" />
+              <span className="hidden sm:inline">Join Code</span>
+            </button>
+
+            <button
               id="btn-rules-open"
               onClick={() => setIsRulesOpen(true)}
               className="bg-[#0F1526]/55 backdrop-blur-md border border-white/10 rounded-xl p-2.5 text-slate-200 hover:border-amber-400/50 hover:text-amber-400 transition-colors cursor-pointer shadow-sm"
@@ -1180,12 +1220,21 @@ function WordLadderGame() {
                 <div>
                   <div className="text-[11px] font-black text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
                     <span>Friend Duel</span>
+                    {challengeDuel.roomCode && (
+                      <span className="px-1.5 py-0.5 rounded text-[10px] bg-sky-500/20 text-sky-300 border border-sky-400/30 font-mono font-bold">
+                        #{challengeDuel.roomCode}
+                      </span>
+                    )}
                     <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-400/20 text-amber-200 border border-amber-400/30 font-mono font-bold">
                       Target: {challengeDuel.challengerScore} pts
                     </span>
                   </div>
                   <div className="text-[11px] text-slate-300 font-medium">
-                    Challenged by <strong className="text-white">{challengeDuel.challengerName}</strong>! Can you beat their score?
+                    {challengeDuel.roomCode ? (
+                      <>Playing Room <strong className="text-white font-mono">#{challengeDuel.roomCode}</strong>. Beat <strong className="text-amber-300">{challengeDuel.challengerScore} pts</strong> to win!</>
+                    ) : (
+                      <>Challenged by <strong className="text-white">{challengeDuel.challengerName}</strong>! Can you beat their score?</>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1279,13 +1328,22 @@ function WordLadderGame() {
                   </button>
 
                   <button
-                    id="btn-duel"
-                    onClick={handleShareChallenge}
-                    className="bg-sky-500/15 border border-sky-400/40 text-sky-300 hover:bg-sky-500/25 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
-                    title="Challenge a friend with this puzzle"
+                    id="btn-duel-share"
+                    onClick={handleOpenShareDuel}
+                    className="bg-sky-500/15 border border-sky-400/40 text-sky-300 hover:bg-sky-500/25 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
+                    title="Open Duel Room & 6-Character Code"
                   >
                     <Swords className="w-3.5 h-3.5 text-sky-400" />
-                    <span className="hidden sm:inline">Duel</span>
+                    <span>Duel</span>
+                  </button>
+
+                  <button
+                    id="btn-duel-join"
+                    onClick={handleOpenJoinDuel}
+                    className="bg-indigo-500/15 border border-indigo-400/40 text-indigo-300 hover:bg-indigo-500/25 px-2 sm:px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
+                    title="Join Duel by Room Code"
+                  >
+                    <span># Code</span>
                   </button>
                 </div>
               </div>
@@ -1762,8 +1820,19 @@ function WordLadderGame() {
         onNextPuzzle={() => { setIsVictoryOpen(false); generateNewPuzzle(wordLengthRef.current, difficulty); }}
         onPlayAgain={() => { setIsVictoryOpen(false); handleRestartRound(); }}
         challengeDuel={challengeDuel}
-        onShareChallenge={handleShareChallenge}
+        onShareChallenge={handleOpenShareDuel}
         copiedChallenge={copiedChallenge}
+      />
+
+      <DuelModal
+        isOpen={isDuelModalOpen}
+        onClose={() => setIsDuelModalOpen(false)}
+        startWord={startWord}
+        targetWord={targetWord}
+        wordLength={wordLength}
+        score={finalScore !== null && finalScore > 0 ? finalScore : liveScore}
+        initialTab={duelModalInitialTab}
+        onJoinDuel={handleJoinDuelFromModal}
       />
 
       <SolveModal

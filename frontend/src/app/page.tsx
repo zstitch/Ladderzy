@@ -26,6 +26,7 @@ import {
   AlertTriangle,
   Swords,
   Check,
+  KeyRound,
 } from "lucide-react";
 
 import { HintModal } from "@/components/HintModal";
@@ -34,7 +35,9 @@ import { SolveModal } from "@/components/SolveModal";
 import { RulesModal } from "@/components/RulesModal";
 import { StatsModal, UserStats } from "@/components/StatsModal";
 import { DuelModal } from "@/components/DuelModal";
+import { AuthModal, PlayerProfile } from "@/components/AuthModal";
 import { decodeDuelCode, encodeDuelCode, DecodedDuel } from "@/lib/duelCodec";
+import { supabase, isSupabaseConfigured } from "@/lib/supabaseClient";
 
 import {
   checkBackendStatus,
@@ -158,6 +161,7 @@ function WordLadderGame() {
   const [copiedChallenge, setCopiedChallenge] = useState<boolean>(false);
   const [isDuelModalOpen, setIsDuelModalOpen] = useState<boolean>(false);
   const [duelModalInitialTab, setDuelModalInitialTab] = useState<"share" | "join">("share");
+  const [isAuthOpen, setIsAuthOpen] = useState<boolean>(false);
 
   // ── Mode & Config ──────────────────────────────────────────────────────────
   const [mode, setMode] = useState<"random" | "classic">("random");
@@ -190,7 +194,10 @@ function WordLadderGame() {
   const [hintsUsed, setHintsUsed] = useState<number>(0);
   const [usedSolution, setUsedSolution] = useState<boolean>(false);
   const [finalScore, setFinalScore] = useState<number | null>(null);
-  const [playerName] = useState<string>("YOU");
+  const [userProfile, setUserProfile] = useState<PlayerProfile | null>(null);
+  const effectivePlayerName = userProfile
+    ? `${userProfile.avatar} ${userProfile.nickname}`
+    : "YOU";
   const [bestScore, setBestScore] = useState<number | null>(null);
   const [bestSteps, setBestSteps] = useState<number>(0);
   const [bestTime, setBestTime] = useState<number>(0);
@@ -226,7 +233,7 @@ function WordLadderGame() {
   const liveScore = computeScore(stepsTaken, estimatedSteps, elapsedSeconds, hintsUsed, usedSolution);
 
   // ── Leaderboard ────────────────────────────────────────────────────────────
-  const leaderboardEntries = buildLeaderboard(bestScore, bestSteps, bestTime, playerName);
+  const leaderboardEntries = buildLeaderboard(bestScore, bestSteps, bestTime, effectivePlayerName);
 
   // ── Format seconds → MM:SS ─────────────────────────────────────────────────
   const formatTime = (secs: number) => {
@@ -244,6 +251,11 @@ function WordLadderGame() {
 
     if (typeof window !== "undefined") {
       try {
+        const savedUser = localStorage.getItem("wordladder_user");
+        if (savedUser) {
+          setUserProfile(JSON.parse(savedUser));
+        }
+
         const savedStats = localStorage.getItem("word_ladder_stats");
         if (savedStats) setStats(JSON.parse(savedStats));
 
@@ -260,6 +272,53 @@ function WordLadderGame() {
       } catch {
         // Private mode fallback
       }
+    }
+
+    // Supabase auth session listener
+    if (isSupabaseConfigured && supabase) {
+      supabase.auth.getSession().then(({ data }) => {
+        if (data.session?.user) {
+          const u = data.session.user;
+          const meta = u.user_metadata || {};
+          const nick = meta.nickname || meta.full_name || u.email?.split("@")[0] || "Player";
+          const av = meta.avatar || "⚡";
+          const profile: PlayerProfile = {
+            id: u.id,
+            nickname: nick,
+            avatar: av,
+            email: u.email,
+            isGuest: false,
+          };
+          setUserProfile(profile);
+          try {
+            localStorage.setItem("wordladder_user", JSON.stringify(profile));
+          } catch {}
+        }
+      });
+
+      const { data: authSub } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (session?.user) {
+          const u = session.user;
+          const meta = u.user_metadata || {};
+          const nick = meta.nickname || meta.full_name || u.email?.split("@")[0] || "Player";
+          const av = meta.avatar || "⚡";
+          const profile: PlayerProfile = {
+            id: u.id,
+            nickname: nick,
+            avatar: av,
+            email: u.email,
+            isGuest: false,
+          };
+          setUserProfile(profile);
+          try {
+            localStorage.setItem("wordladder_user", JSON.stringify(profile));
+          } catch {}
+        }
+      });
+
+      return () => {
+        authSub.subscription.unsubscribe();
+      };
     }
   }, []);
 
@@ -976,6 +1035,31 @@ function WordLadderGame() {
               <Swords className="w-3.5 h-3.5 text-sky-400" />
               <span className="hidden sm:inline">Join Code</span>
             </button>
+
+            {userProfile ? (
+              <button
+                id="btn-user-profile"
+                onClick={() => setIsAuthOpen(true)}
+                className="bg-[#0F1526]/80 backdrop-blur-md border border-amber-400/50 hover:border-amber-400 rounded-xl px-2.5 py-1.5 text-white transition-all cursor-pointer shadow-sm flex items-center gap-1.5 text-xs font-bold"
+                title="Manage Player Profile"
+              >
+                <span className="text-sm leading-none">{userProfile.avatar}</span>
+                <span className="max-w-[100px] truncate leading-none text-amber-300 font-mono">
+                  {userProfile.nickname}
+                </span>
+              </button>
+            ) : (
+              <button
+                id="btn-auth-open"
+                onClick={() => setIsAuthOpen(true)}
+                className="bg-amber-500/15 border border-amber-400/40 rounded-xl px-2.5 py-1.5 text-amber-300 hover:border-amber-400/70 hover:text-white transition-all cursor-pointer shadow-sm flex items-center gap-1.5 text-xs font-bold"
+                title="Sign in to save progress"
+                aria-label="Sign in"
+              >
+                <span className="text-sm leading-none">👤</span>
+                <span className="hidden sm:inline">Sign In</span>
+              </button>
+            )}
 
             <button
               id="btn-rules-open"
@@ -1850,6 +1934,13 @@ function WordLadderGame() {
         onClose={() => setIsStatsOpen(false)}
         stats={stats}
         onResetStats={handleResetStats}
+      />
+
+      <AuthModal
+        isOpen={isAuthOpen}
+        onClose={() => setIsAuthOpen(false)}
+        currentUser={userProfile}
+        onUserChange={(updated) => setUserProfile(updated)}
       />
     </div>
   );

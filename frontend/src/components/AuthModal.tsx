@@ -8,7 +8,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Loader2,
-  ShieldCheck,
   Zap,
   LogOut,
   ArrowRight,
@@ -129,7 +128,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     onClose();
   };
 
-  // ── OPTION 2: EMAIL MAGIC LINK ────────────────────────────────────────────
+  // ── OPTION 2: EMAIL MAGIC LINK ────────────────────────────────────
   const handleMagicLinkSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
@@ -185,7 +184,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  // ── OPTION 3: GOOGLE OAUTH ────────────────────────────────────────────────
+  // ── OPTION 3: GOOGLE OAUTH ────────────────────────────────────────
   const handleGoogleSignIn = async () => {
     if (!isSupabaseConfigured || !supabase) {
       setStatusMessage({
@@ -220,7 +219,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  // ── SIGN OUT / RESET PROFILE ──────────────────────────────────────────────
+  // ── SIGN OUT / RESET PROFILE ──────────────────────────────────────
   const handleSignOut = async () => {
     setIsLoading(true);
     if (isSupabaseConfigured && supabase) {
@@ -246,7 +245,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl bg-slate-900/90 backdrop-blur-2xl border border-amber-400/35 shadow-[0_20px_70px_rgba(0,0,0,0.9),0_0_40px_rgba(245,158,11,0.2)] p-6 text-slate-100 relative"
+        className="w-full max-w-md rounded-3xl bg-slate-900/95 backdrop-blur-2xl border border-cyan-500/30 shadow-[0_20px_70px_rgba(0,0,0,0.9),0_0_40px_rgba(6,182,212,0.18)] p-6 text-slate-100 relative"
       >
         {/* Dismiss Button */}
         <button
@@ -258,9 +257,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </button>
 
         {/* Modal Header */}
-        <div className="flex items-center gap-3 mb-3">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 via-amber-500 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/25">
-            <Zap className="w-6 h-6 text-slate-950 font-black fill-slate-950" />
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-11 h-11 rounded-2xl bg-cyan-950/60 border border-cyan-500/40 text-cyan-400 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+            <Zap className="w-6 h-6 text-cyan-400 fill-cyan-400/20" />
           </div>
           <div>
             <h2 className="text-lg font-black text-white tracking-wide">
@@ -274,13 +273,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Active Profile Status Badge */}
         {currentUser && (
-          <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-400/30 mb-4 flex items-center justify-between gap-2">
+          <div className="p-3 rounded-2xl bg-cyan-950/30 border border-cyan-500/30 mb-4 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="text-xl">{currentUser.avatar}</span>
               <div>
                 <div className="text-xs font-bold text-white flex items-center gap-1.5">
                   <span>{currentUser.nickname}</span>
-                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 font-mono">
+                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono font-bold">
                     {currentUser.isGuest ? "GUEST" : "CLOUD"}
                   </span>
                 </div>
@@ -321,8 +320,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* ── OPTION 1: QUICK GUEST HANDLE (Primary & Fastest) ────────────── */}
         <form onSubmit={handleGuestSubmit} className="space-y-3 mb-4">
-          <div className="text-[11px] font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+          <div className="text-[11px] font-bold text-cyan-300 uppercase tracking-wider flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
             <span>1-Click Play (Choose Handle & Badge)</span>
           </div>
 
@@ -334,14 +333,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               onChange={(e) => setNickname(e.target.value)}
               placeholder="Enter handle (e.g. Zeynep)..."
               maxLength={16}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0F172A] border border-white/15 focus:border-amber-400 focus:outline-none text-white text-xs font-bold transition-all placeholder:text-slate-500 placeholder:font-normal"
+              className="w-full bg-slate-950/80 border border-slate-700/60 focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 text-slate-100 placeholder-slate-500 rounded-xl px-4 py-3 text-sm transition-all font-medium"
             />
           </div>
 
           {/* Selectable Avatar Badges */}
           <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-              Select Avatar Badge
+            <label className="block text-xs font-semibold tracking-wider text-slate-400 mb-1.5 uppercase">
+              SELECT AVATAR BADGE
             </label>
             <div className="grid grid-cols-6 gap-1.5">
               {AVAILABLE_AVATARS.map((av) => (
@@ -349,10 +348,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="button"
                   key={av}
                   onClick={() => setSelectedAvatar(av)}
-                  className={`h-10 rounded-xl text-lg flex items-center justify-center transition-all cursor-pointer ${
+                  className={`h-11 rounded-xl text-lg flex items-center justify-center transition-all cursor-pointer ${
                     selectedAvatar === av
-                      ? "bg-amber-500/25 border-2 border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.4)] scale-105"
-                      : "bg-white/5 border border-white/10 hover:bg-white/10"
+                      ? "border-cyan-400 ring-2 ring-cyan-500/40 bg-cyan-950/40 shadow-[0_0_12px_rgba(6,182,212,0.35)] scale-105"
+                      : "bg-slate-950/60 border border-slate-800 hover:border-slate-700 hover:bg-slate-900/60"
                   }`}
                 >
                   {av}
@@ -365,7 +364,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#D99B38] via-[#E5A93C] to-[#D99B38] hover:brightness-110 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-amber-500/20 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+            className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold shadow-lg shadow-cyan-500/25 flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer disabled:opacity-50 text-sm"
           >
             {isLoading ? (
               <Loader2 className="w-4 h-4 animate-spin text-slate-950" />
@@ -379,32 +378,32 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </form>
 
         {/* Divider */}
-        <div className="flex items-center gap-3 my-3.5">
-          <div className="flex-1 h-px bg-white/10" />
-          <span className="text-[10px] uppercase font-bold tracking-widest text-slate-500">
+        <div className="flex items-center gap-3 my-4">
+          <div className="flex-1 h-px bg-slate-800" />
+          <span className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
             OR SYNC ACROSS DEVICES
           </span>
-          <div className="flex-1 h-px bg-white/10" />
+          <div className="flex-1 h-px bg-slate-800" />
         </div>
 
         {/* ── OPTION 2: EMAIL MAGIC LINK ──────────────────────────────────── */}
         <form onSubmit={handleMagicLinkSubmit} className="space-y-2 mb-3">
-          <div className="relative">
+          <div className="relative flex items-center">
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter email to sync cloud stats..."
-              className="w-full pl-9 pr-24 py-2.5 rounded-xl bg-[#0F172A] border border-white/15 focus:border-sky-400 focus:outline-none text-white text-xs placeholder:text-slate-500 transition-all font-mono"
+              className="w-full bg-slate-950/80 border border-slate-700/60 focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 text-slate-100 placeholder-slate-500 rounded-xl pl-10 pr-44 py-3 text-sm transition-all font-mono"
             />
-            <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-3 pointer-events-none" />
+            <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 pointer-events-none" />
             <button
               type="submit"
               disabled={isLoading}
-              className="absolute right-1.5 top-1.5 bottom-1.5 px-3 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 font-bold text-[11px] border border-sky-400/40 transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1"
+              className="absolute right-1.5 top-1.5 bottom-1.5 px-3.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5 shadow-sm"
             >
               {isLoading ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
                 <span>Send Magic Link ✨</span>
               )}
@@ -416,7 +415,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <button
           onClick={handleGoogleSignIn}
           disabled={isLoading}
-          className="w-full py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 hover:text-white font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+          className="w-full bg-slate-900/80 hover:bg-slate-800/80 border border-slate-700/80 hover:border-slate-500 text-slate-200 transition-all shadow-sm rounded-xl py-3 px-4 font-bold text-xs flex items-center justify-center gap-2.5 active:scale-95 cursor-pointer disabled:opacity-50"
         >
           {isLoading ? (
             <Loader2 className="w-4 h-4 animate-spin text-white" />

@@ -35,8 +35,18 @@ import { SolveModal } from "@/components/SolveModal";
 import { RulesModal } from "@/components/RulesModal";
 import { StatsModal, UserStats } from "@/components/StatsModal";
 import { DuelModal } from "@/components/DuelModal";
+import { LiveRaceModal } from "@/components/LiveRaceModal";
+import { RaceHUD } from "@/components/RaceHUD";
+import { RaceCountdown } from "@/components/RaceCountdown";
+import { RacePodiumModal } from "@/components/RacePodiumModal";
 import { AuthModal, PlayerProfile } from "@/components/AuthModal";
 import { decodeDuelCode, encodeDuelCode, DecodedDuel } from "@/lib/duelCodec";
+import {
+  RealtimeRaceManager,
+  RaceRoomState,
+  RacerPlayer,
+  generateRoomCode,
+} from "@/lib/realtimeRace";
 import { supabase, isSupabaseConfigured } from "@/lib/supabaseClient";
 
 import {
@@ -155,13 +165,30 @@ export interface ChallengeDuel {
 function WordLadderGame() {
   const searchParams = useSearchParams();
 
-  // ── Duel Challenge State ───────────────────────────────────────────────────
+  // ── Duel & Live Race Challenge State ───────────────────────────────────────
   const [challengeDuel, setChallengeDuel] = useState<ChallengeDuel | null>(null);
   const [challengeToast, setChallengeToast] = useState<string | null>(null);
   const [copiedChallenge, setCopiedChallenge] = useState<boolean>(false);
   const [isDuelModalOpen, setIsDuelModalOpen] = useState<boolean>(false);
   const [duelModalInitialTab, setDuelModalInitialTab] = useState<"share" | "join">("share");
   const [isAuthOpen, setIsAuthOpen] = useState<boolean>(false);
+
+  // ── Live Race Room State ───────────────────────────────────────────────────
+  const [raceRoomState, setRaceRoomState] = useState<RaceRoomState>({
+    code: "",
+    status: "idle",
+    hostId: "",
+    wordLength: 4,
+    startWord: "",
+    targetWord: "",
+    estimatedSteps: 4,
+    startTime: null,
+    countdown: 3,
+    players: [],
+    winner: null,
+  });
+  const raceManagerRef = useRef<RealtimeRaceManager | null>(null);
+  const [raceModalInitialTab, setRaceModalInitialTab] = useState<"host" | "join" | "offline">("host");
 
   // ── Mode & Config ──────────────────────────────────────────────────────────
   const [mode, setMode] = useState<"random" | "classic">("random");
@@ -322,6 +349,41 @@ function WordLadderGame() {
     }
   }, []);
 
+  // ── Realtime Race Manager Lifecycle ───────────────────────────────────────
+  useEffect(() => {
+    let playerId = "player-" + Math.random().toString(36).substring(2, 8);
+    if (typeof window !== "undefined") {
+      const storedId = localStorage.getItem("wordladder_race_player_id");
+      if (storedId) {
+        playerId = storedId;
+      } else {
+        localStorage.setItem("wordladder_race_player_id", playerId);
+      }
+    }
+
+    const localPlayer: RacerPlayer = {
+      id: userProfile?.id || playerId,
+      nickname: userProfile?.nickname || "Racer",
+      avatar: userProfile?.avatar || "⚡",
+      isHost: false,
+      ready: true,
+      currentWord: "",
+      stepsCount: 0,
+      finishedTime: null,
+      rank: null,
+      isLocal: true,
+    };
+
+    const manager = new RealtimeRaceManager(localPlayer, (newState) => {
+      setRaceRoomState(newState);
+    });
+    raceManagerRef.current = manager;
+
+    return () => {
+      manager.leaveRoom();
+    };
+  }, [userProfile?.id, userProfile?.nickname, userProfile?.avatar]);
+
   // ── Timer: start on first valid move, stop on win/gameover ────────────────
   useEffect(() => {
     // Always clear first to prevent duplicate intervals
@@ -381,6 +443,26 @@ function WordLadderGame() {
   // No wordLength dep: len is always passed explicitly
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ── Synchronize Board when Race Starts ────────────────────────────────────
+  useEffect(() => {
+    if (raceRoomState.status === "racing" && raceRoomState.startWord) {
+      wordLengthRef.current = raceRoomState.wordLength;
+      setWordLength(raceRoomState.wordLength);
+      setStartWord(raceRoomState.startWord);
+      setTargetWord(raceRoomState.targetWord);
+      setEstimatedSteps(raceRoomState.estimatedSteps);
+      resetGameState(raceRoomState.startWord, raceRoomState.wordLength);
+      setTimerActive(true);
+    }
+  }, [
+    raceRoomState.status,
+    raceRoomState.startWord,
+    raceRoomState.targetWord,
+    raceRoomState.wordLength,
+    raceRoomState.estimatedSteps,
+    resetGameState,
+  ]);
 
   // ── Save stats helper ──────────────────────────────────────────────────────
   const updateStats = useCallback((wonGame: boolean, isOptimal: boolean) => {
@@ -490,7 +572,7 @@ function WordLadderGame() {
     initializedRef.current = true;
 
     // 1. Check for 6-character room code / duel parameter (?duel=10HGU4 or ?code=10HGU4)
-    const duelParam = searchParams.get("duel") || searchParams.get("code") || searchParams.get("room");
+    const duelParam = searchParams.get("duel") || searchParams.get("code");
     if (duelParam) {
       const decoded = decodeDuelCode(duelParam);
       if (decoded) {
@@ -514,6 +596,14 @@ function WordLadderGame() {
           return;
         }
       }
+    }
+
+    // Check for live race room param (?room=RACE49 or ?party=RACE49)
+    const liveRoomParam = searchParams.get("room") || searchParams.get("party");
+    if (liveRoomParam && !liveRoomParam.includes("-") && liveRoomParam.length <= 8) {
+      setRaceModalInitialTab("join");
+      setIsDuelModalOpen(true);
+      raceManagerRef.current?.joinRoom(liveRoomParam.trim().toUpperCase(), false);
     }
 
     // 2. Read legacy challenge duel query parameters: ?start=COLD&end=WARM&by=Zeynep&score=910&len=4
@@ -566,15 +656,75 @@ function WordLadderGame() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
-  // ── In-Game Duel Modal Handlers (Jackbox-Style 6-Character Room Codes) ──────
-  const handleOpenShareDuel = useCallback(() => {
-    setDuelModalInitialTab("share");
+  // ── Live Race & In-Game Duel Modal Handlers ────────────────────────────────
+  const handleOpenRaceModal = useCallback((tab: "host" | "join" | "offline" = "host") => {
+    setRaceModalInitialTab(tab);
+    setDuelModalInitialTab(tab === "offline" ? "share" : tab === "host" ? "share" : "join");
     setIsDuelModalOpen(true);
   }, []);
 
+  const handleOpenShareDuel = useCallback(() => {
+    handleOpenRaceModal("host");
+  }, [handleOpenRaceModal]);
+
   const handleOpenJoinDuel = useCallback(() => {
-    setDuelModalInitialTab("join");
-    setIsDuelModalOpen(true);
+    handleOpenRaceModal("join");
+  }, [handleOpenRaceModal]);
+
+  const handleCreateRaceRoom = useCallback(async (len: WordLength) => {
+    const code = generateRoomCode();
+    await raceManagerRef.current?.joinRoom(code, true, len);
+  }, []);
+
+  const handleJoinRaceRoom = useCallback(async (code: string) => {
+    const success = await raceManagerRef.current?.joinRoom(code, false);
+    if (success) {
+      setChallengeToast(`🏁 Joined Race Room #${code}!`);
+      setTimeout(() => setChallengeToast(null), 3000);
+    }
+  }, []);
+
+  const handleStartRace = useCallback(async (len: WordLength) => {
+    const puzzle = await fetchRandomPuzzle("medium", null, len);
+    let sWord = puzzle.startWord;
+    let tWord = puzzle.targetWord;
+    let steps = puzzle.estimatedSteps;
+
+    if (!sWord || !tWord || sWord.length !== len || tWord.length !== len) {
+      const { generateRandomPuzzle: fallbackGen } = await import("@/lib/gameEngine");
+      const fallback = fallbackGen("medium", null, len);
+      sWord = fallback.startWord;
+      tWord = fallback.targetWord;
+      steps = fallback.estimatedSteps;
+    }
+
+    raceManagerRef.current?.startRace(sWord, tWord, steps);
+  }, []);
+
+  const handleRematch = useCallback(async () => {
+    const len = raceRoomState.wordLength || 4;
+    const puzzle = await fetchRandomPuzzle("medium", null, len);
+    let sWord = puzzle.startWord;
+    let tWord = puzzle.targetWord;
+    let steps = puzzle.estimatedSteps;
+
+    if (!sWord || !tWord || sWord.length !== len || tWord.length !== len) {
+      const { generateRandomPuzzle: fallbackGen } = await import("@/lib/gameEngine");
+      const fallback = fallbackGen("medium", null, len);
+      sWord = fallback.startWord;
+      tWord = fallback.targetWord;
+      steps = fallback.estimatedSteps;
+    }
+
+    raceManagerRef.current?.startRace(sWord, tWord, steps);
+  }, [raceRoomState.wordLength]);
+
+  const handleLeaveRace = useCallback(() => {
+    raceManagerRef.current?.leaveRoom();
+  }, []);
+
+  const handleUpdateRaceProfile = useCallback((name: string, av: string) => {
+    raceManagerRef.current?.updateLocalProfile(name, av);
   }, []);
 
   const handleJoinDuelFromModal = useCallback(
@@ -642,7 +792,7 @@ function WordLadderGame() {
 
   // ── Char input ─────────────────────────────────────────────────────────────
   const handleCharInput = useCallback((rawChar: string) => {
-    if (isWon || isGameOver || isHintOpen || isVictoryOpen || isSolveOpen || isRulesOpen || isStatsOpen) return;
+    if (isWon || isGameOver || isHintOpen || isVictoryOpen || isSolveOpen || isRulesOpen || isStatsOpen || raceRoomState.status === "countdown") return;
     const char = rawChar.toUpperCase();
     if (!/^[A-Z]$/.test(char)) return;
 
@@ -677,7 +827,7 @@ function WordLadderGame() {
 
   // ── Backspace ──────────────────────────────────────────────────────────────
   const handleBackspaceInput = useCallback(() => {
-    if (isWon || isGameOver || isHintOpen || isVictoryOpen || isSolveOpen || isRulesOpen || isStatsOpen) return;
+    if (isWon || isGameOver || isHintOpen || isVictoryOpen || isSolveOpen || isRulesOpen || isStatsOpen || raceRoomState.status === "countdown") return;
     // Cancel any pending auto-submit
     if (autoSubmitTimer.current) {
       clearTimeout(autoSubmitTimer.current);
@@ -751,6 +901,11 @@ function WordLadderGame() {
     const newStepHistory = [...stepHistory, newWord];
 
     setStepHistory(newStepHistory);
+
+    if (raceRoomState.status === "racing") {
+      raceManagerRef.current?.broadcastMove(newWord, newStepHistory.length - 1);
+    }
+
     setCurrentInput(Array(wordLength).fill(""));
     setFocusedIndex(0);
     setErrorMessage(null);
@@ -792,7 +947,11 @@ function WordLadderGame() {
         });
       }
 
-      setTimeout(() => setIsVictoryOpen(true), 400);
+      if (raceRoomState.status === "racing") {
+        raceManagerRef.current?.broadcastFinish(elapsedSeconds, movesUsed);
+      } else {
+        setTimeout(() => setIsVictoryOpen(true), 400);
+      }
       return;
     }
 
@@ -1027,13 +1186,13 @@ function WordLadderGame() {
 
             <button
               id="btn-join-code-nav"
-              onClick={handleOpenJoinDuel}
+              onClick={() => handleOpenRaceModal("host")}
               className="bg-[#0F1526]/55 backdrop-blur-md border border-sky-400/40 rounded-xl px-2.5 py-2 text-sky-300 hover:border-sky-400/70 hover:text-white transition-all cursor-pointer shadow-sm flex items-center gap-1.5 text-xs font-bold"
-              title="Join a Friend's Duel Code"
-              aria-label="Join Room Code"
+              title="Play / Race with Friends"
+              aria-label="Friends Race"
             >
               <Swords className="w-3.5 h-3.5 text-sky-400" />
-              <span className="hidden sm:inline">Join Code</span>
+              <span className="hidden sm:inline">Play Friends</span>
             </button>
 
             {userProfile ? (
@@ -1073,6 +1232,9 @@ function WordLadderGame() {
           </div>
         </div>
       </header>
+
+      {/* ── LIVE MULTIPLAYER RACE HUD ── */}
+      <RaceHUD roomState={raceRoomState} onLeaveRace={handleLeaveRace} />
 
       {/* ── 3-COLUMN GRID ─────────────────────────────────────────────────── */}
       <main className="relative z-10 max-w-[1380px] w-full mx-auto px-6 py-4 grid grid-cols-12 gap-6 items-start flex-1">
@@ -1908,15 +2070,43 @@ function WordLadderGame() {
         copiedChallenge={copiedChallenge}
       />
 
-      <DuelModal
+      {/* ── REALTIME RACE COUNTDOWN ── */}
+      {raceRoomState.status === "countdown" && (
+        <RaceCountdown
+          countdown={raceRoomState.countdown}
+          startWord={raceRoomState.startWord}
+          targetWord={raceRoomState.targetWord}
+        />
+      )}
+
+      {/* ── REALTIME RACE PODIUM / STANDINGS ── */}
+      <RacePodiumModal
+        isOpen={raceRoomState.status === "podium"}
+        roomState={raceRoomState}
+        isHost={raceRoomState.players.some((p) => p.isLocal && p.isHost)}
+        onRematch={handleRematch}
+        onLeave={handleLeaveRace}
+      />
+
+      {/* ── LIVE MULTIPLAYER RACE & CODE MODAL ── */}
+      <LiveRaceModal
         isOpen={isDuelModalOpen}
         onClose={() => setIsDuelModalOpen(false)}
+        roomState={raceRoomState}
+        isHost={raceRoomState.players.some((p) => p.isLocal && p.isHost)}
+        currentNickname={userProfile?.nickname || "Racer"}
+        currentAvatar={userProfile?.avatar || "⚡"}
+        onUpdateProfile={handleUpdateRaceProfile}
+        onCreateRoom={handleCreateRaceRoom}
+        onJoinRoom={handleJoinRaceRoom}
+        onStartRace={handleStartRace}
+        onLeaveRoom={handleLeaveRace}
         startWord={startWord}
         targetWord={targetWord}
         wordLength={wordLength}
         score={finalScore !== null && finalScore > 0 ? finalScore : liveScore}
-        initialTab={duelModalInitialTab}
-        onJoinDuel={handleJoinDuelFromModal}
+        initialTab={raceModalInitialTab}
+        onJoinOfflineDuel={handleJoinDuelFromModal}
       />
 
       <SolveModal

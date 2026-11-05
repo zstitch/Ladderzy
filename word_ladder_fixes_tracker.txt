@@ -1,0 +1,37 @@
+================================================================================
+WORD LADDER PRO - STEP-BY-STEP BUGS & ENHANCEMENTS TRACKER
+================================================================================
+
+[X] ITEM 1: Fix mobile hidden input ArrowRight index boundary in page.tsx
+    - File: frontend/src/app/page.tsx (line 1855)
+    - Bug: Hardcoded Math.min(3, p + 1) breaks ArrowRight navigation in 5L mode (cannot reach 5th letter) and allows out-of-bounds index 3 in 3L mode.
+    - Solution: Changed to Math.min(wordLength - 1, p + 1). (SOLVED & VERIFIED)
+
+[X] ITEM 2: Relocate Next.js API route handlers from src/api_routes to src/app/api
+    - Folders: frontend/src/api_routes -> frontend/src/app/api
+    - Bug: In Next.js App Router, routes must be in src/app/api. Because they were in src/api_routes, all /api/* requests returned 404.
+    - Solution: Moved route handlers to src/app/api/ and added wordLength support to puzzle/random. Next.js now natively serves all API endpoints. (SOLVED & VERIFIED)
+
+[X] ITEM 3: Fix Race Room URL Parameter (?room=...) Initial Mount Race Condition
+    - File: frontend/src/app/page.tsx (around lines 350-385)
+    - Bug: searchParams effect ran before raceManagerRef.current was initialized, causing auto-join to silently fail when opening shared room links.
+    - Solution: Auto-join executes directly on RealtimeRaceManager instantiation when ?room=... or ?party=... is detected. (SOLVED & VERIFIED)
+
+[X] ITEM 4: Fix Top HUD Bar Overflow & Solution Button Out of Line
+    - File: frontend/src/app/page.tsx (lines 1488-1610)
+    - Bug: On desktop (col-span-6), `lg:flex-nowrap` forced all metrics and action buttons (Hint, Restart, Solution) onto a single row without wrapping. The buttons container overflowed past the right border and overlapped into Column 3 (Duel/Race panel).
+    - Solution: Removed `lg:flex-nowrap`, added `min-w-0` to the section and card container, tuned padding/icon footprint (`px-2 sm:px-2.5`, `w-7 h-7`), enabling everything to fit comfortably on 1 line on standard displays and wrap cleanly on narrower viewports without clipping. (SOLVED & VERIFIED)
+
+[X] ITEM 5: Improve Multiplayer Finish Flow (Grace Period / Opponent Finish)
+    - File: frontend/src/lib/realtimeRace.ts & frontend/src/components/RaceHUD.tsx
+    - Bug: When Player 1 finishes, handleRemoteFinish immediately set status = "podium" for all players, locking Player 2 out before they could finish for 2nd place.
+    - Solution: When a remote player finishes, local player stays in "racing" mode with a 30-second grace window, and RaceHUD displays an animated banner announcing the winner so remaining racers can finish and place on the podium. (SOLVED & VERIFIED)
+
+[X] ITEM 6: Clean up dead/orphaned component files
+    - Directory: frontend/src/components/
+    - Files: DefeatModal.tsx, Header.tsx, WordLadder.tsx, ModeSelector.tsx, LobbyScreen.tsx
+    - Solution: Safely deleted orphaned components no longer referenced anywhere in the project. (SOLVED & VERIFIED)
+
+================================================================================
+PROGRESS: 6/6 SOLVED (100% COMPLETE)
+================================================================================

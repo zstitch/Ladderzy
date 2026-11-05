@@ -55,6 +55,7 @@ export class RealtimeRaceManager {
   private presencePlayers: Map<string, RacerPlayer> = new Map();
   private state: RaceRoomState;
   private countdownTimer: ReturnType<typeof setInterval> | null = null;
+  private graceTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(localPlayer: RacerPlayer, onStateChange: RaceEventCallback) {
     this.localPlayer = { ...localPlayer, isLocal: true };
@@ -266,6 +267,11 @@ export class RealtimeRaceManager {
     startTime: number;
   }) {
     // Reset player state
+    if (this.graceTimer) {
+      clearTimeout(this.graceTimer);
+      this.graceTimer = null;
+    }
+
     this.localPlayer.currentWord = payload.startWord;
     this.localPlayer.stepsCount = 0;
     this.localPlayer.finishedTime = null;
@@ -363,6 +369,11 @@ export class RealtimeRaceManager {
       this.state.winner = this.localPlayer;
     }
 
+    if (this.graceTimer) {
+      clearTimeout(this.graceTimer);
+      this.graceTimer = null;
+    }
+
     this.state.status = "podium";
     this.notify();
 
@@ -398,7 +409,30 @@ export class RealtimeRaceManager {
       this.state.winner = winnerPlayer;
     }
 
-    this.state.status = "podium";
+    const localHasFinished = this.localPlayer.finishedTime !== null;
+    const allFinished =
+      this.state.players.length > 0 &&
+      this.state.players.every((p) => p.finishedTime !== null);
+
+    if (localHasFinished || allFinished) {
+      if (this.graceTimer) {
+        clearTimeout(this.graceTimer);
+        this.graceTimer = null;
+      }
+      this.state.status = "podium";
+    } else {
+      // Local player is still racing: do not cut them off!
+      // Start a 30s grace window for remaining players to finish
+      if (!this.graceTimer) {
+        this.graceTimer = setTimeout(() => {
+          if (this.state.status === "racing") {
+            this.state.status = "podium";
+            this.notify();
+          }
+        }, 30000);
+      }
+    }
+
     this.notify();
   }
 
@@ -420,6 +454,10 @@ export class RealtimeRaceManager {
   }
 
   private handleRemoteRematch(_payload: unknown) {
+    if (this.graceTimer) {
+      clearTimeout(this.graceTimer);
+      this.graceTimer = null;
+    }
     this.state.status = "lobby";
     this.state.winner = null;
     this.state.players = this.state.players.map((p) => ({
@@ -436,6 +474,10 @@ export class RealtimeRaceManager {
    * Leave or close room
    */
   public async leaveRoom() {
+    if (this.graceTimer) {
+      clearTimeout(this.graceTimer);
+      this.graceTimer = null;
+    }
     if (this.countdownTimer) {
       clearInterval(this.countdownTimer);
       this.countdownTimer = null;

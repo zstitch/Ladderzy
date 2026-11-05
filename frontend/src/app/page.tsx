@@ -379,6 +379,17 @@ function WordLadderGame() {
     });
     raceManagerRef.current = manager;
 
+    // Auto-join room if URL has ?room=... or ?party=... on mount
+    if (typeof window !== "undefined") {
+      const urlParams = new URLSearchParams(window.location.search);
+      const roomParam = urlParams.get("room") || urlParams.get("party");
+      if (roomParam && !roomParam.includes("-") && roomParam.length <= 8) {
+        setRaceModalInitialTab("join");
+        setIsDuelModalOpen(true);
+        manager.joinRoom(roomParam.trim().toUpperCase(), false);
+      }
+    }
+
     return () => {
       manager.leaveRoom();
     };
@@ -1286,6 +1297,26 @@ function WordLadderGame() {
                   <span className="text-[10px] font-mono text-slate-400 font-bold px-1.5 py-0.5 rounded bg-white/5">15</span>
                 )}
               </button>
+
+              <button
+                id="nav-race"
+                onClick={() => handleOpenRaceModal("host")}
+                className="w-full text-left rounded-xl p-3 flex items-center justify-between transition-all cursor-pointer hover:bg-white/5 text-slate-200 border border-transparent hover:border-sky-400/40"
+                title="Host or join a real-time race with friends"
+              >
+                <div className="flex items-center gap-3">
+                  <Swords className="w-4 h-4 text-sky-400" />
+                  <div>
+                    <div className="text-xs font-bold text-white leading-tight flex items-center gap-1.5">
+                      <span>Race Friends</span>
+                      <span className="text-[9px] uppercase px-1.5 py-0.2 rounded bg-sky-500/20 text-sky-300 font-mono font-bold">
+                        LIVE
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">Room codes & 1v1 race</div>
+                  </div>
+                </div>
+              </button>
             </div>
 
             {/* Middle Section: Dynamic based on Mode / Game state */}
@@ -1455,7 +1486,7 @@ function WordLadderGame() {
         </aside>
 
         {/* ═══ COLUMN 2: CENTER GAME BOARD ═════════════════════════════════ */}
-        <section className="col-span-12 lg:col-span-6">
+        <section className="col-span-12 lg:col-span-6 min-w-0">
           {/* ── CHALLENGE DUEL OPPONENT BANNER ──────────────────────── */}
           {challengeDuel && (
             <div className="mb-3 p-3 sm:p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/20 via-sky-500/15 to-purple-500/20 border border-amber-400/40 backdrop-blur-xl shadow-[0_4px_24px_rgba(245,158,11,0.2)] flex items-center justify-between gap-3 animate-pop">
@@ -1494,44 +1525,45 @@ function WordLadderGame() {
             </div>
           )}
 
-          <div className="bg-[#0B101E]/55 backdrop-blur-xl border border-amber-400/35 rounded-2xl shadow-[0_12px_45px_rgba(0,0,0,0.6),0_0_25px_rgba(245,158,11,0.08)] p-5 space-y-4">
+          <div className="bg-[#0B101E]/55 backdrop-blur-xl border border-amber-400/35 rounded-2xl shadow-[0_12px_45px_rgba(0,0,0,0.6),0_0_25px_rgba(245,158,11,0.08)] p-4 sm:p-5 space-y-4 min-w-0">
 
             {/* ── TOP HUD BAR: STEPS / TIME / SCORE ─────────────────── */}
-            <div className="bg-[#0F1629]/60 border border-white/10 rounded-xl p-3 flex items-center justify-between shadow-inner gap-2">
-              {/* STEPS */}
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-sky-500/20 text-sky-400 border border-sky-400/40 flex items-center justify-center">
-                  <Zap className="w-4 h-4" />
-                </div>
-                <div className="flex flex-col justify-center leading-tight">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-xs font-black text-white font-mono">{stepsTaken}</span>
-                    <span className="text-[9px] uppercase font-bold tracking-wider text-slate-400">STEPS</span>
+            <div className="bg-[#0F1629]/60 border border-white/10 rounded-xl p-2 sm:p-2.5 flex flex-wrap items-center justify-between shadow-inner gap-2 min-w-0">
+              {/* ── METRICS CLUSTER: STEPS / TIME / SCORE ── */}
+              <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 min-w-0">
+                {/* STEPS */}
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <div className="w-7 h-7 rounded-full bg-sky-500/20 text-sky-400 border border-sky-400/40 flex items-center justify-center shrink-0">
+                    <Zap className="w-3.5 h-3.5" />
                   </div>
-                  <div className="text-[10px] text-slate-400 font-mono">
-                    opt ~{estimatedSteps}
+                  <div className="flex flex-col justify-center leading-tight">
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-xs font-black text-white font-mono">{stepsTaken}</span>
+                      <span className="text-[9px] uppercase font-bold tracking-wider text-slate-400">STEPS</span>
+                    </div>
+                    <div className="text-[10px] text-slate-400 font-mono">
+                      opt ~{estimatedSteps}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* TIME */}
-              <div className="flex items-center gap-2 border-x border-white/10 px-3">
-                <div className="w-8 h-8 rounded-full bg-purple-500/20 text-purple-400 border border-purple-400/40 flex items-center justify-center">
-                  <Timer className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="text-[9px] uppercase font-bold tracking-wider text-slate-400">TIME</div>
-                  <div className={`text-xs font-black font-mono ${timerActive ? "text-white" : "text-slate-500"}`}>
-                    {formatTime(elapsedSeconds)}
+                {/* TIME */}
+                <div className="flex items-center gap-1.5 sm:gap-2 border-l border-white/10 pl-2 sm:pl-2.5">
+                  <div className="w-7 h-7 rounded-full bg-purple-500/20 text-purple-400 border border-purple-400/40 flex items-center justify-center shrink-0">
+                    <Timer className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <div className="text-[9px] uppercase font-bold tracking-wider text-slate-400">TIME</div>
+                    <div className={`text-xs font-black font-mono ${timerActive ? "text-white" : "text-slate-500"}`}>
+                      {formatTime(elapsedSeconds)}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* SCORE + Action Buttons */}
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-2 border-r border-white/10 pr-3 mr-1">
-                  <div className="w-8 h-8 rounded-full bg-amber-500/20 text-amber-400 border border-amber-400/40 flex items-center justify-center">
-                    <Medal className="w-4 h-4" />
+                {/* SCORE */}
+                <div className="flex items-center gap-1.5 sm:gap-2 border-l border-white/10 pl-2 sm:pl-2.5">
+                  <div className="w-7 h-7 rounded-full bg-amber-500/20 text-amber-400 border border-amber-400/40 flex items-center justify-center shrink-0">
+                    <Medal className="w-3.5 h-3.5" />
                   </div>
                   <div>
                     <div className="text-[9px] uppercase font-bold tracking-wider text-slate-400">SCORE</div>
@@ -1540,58 +1572,39 @@ function WordLadderGame() {
                     </div>
                   </div>
                 </div>
+              </div>
 
-                {/* Action buttons */}
-                <div className="flex items-center gap-1.5">
-                  <button
-                    id="btn-hint"
-                    onClick={handleOpenHint}
-                    className="border border-amber-400/60 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
-                    title={`Get hint (−${HINT_PENALTY} pts)`}
-                  >
-                    <Lightbulb className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Hint</span>
-                  </button>
+              {/* ── ACTION BUTTONS CLUSTER ── */}
+              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 ml-auto">
+                <button
+                  id="btn-hint"
+                  onClick={handleOpenHint}
+                  className="border border-amber-400/60 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 px-2 sm:px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm shrink-0"
+                  title={`Get hint (−${HINT_PENALTY} pts)`}
+                >
+                  <Lightbulb className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Hint</span>
+                </button>
 
-                  <button
-                    id="btn-restart"
-                    onClick={handleRestartRound}
-                    className="bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 hover:border-white/20 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
-                    title="Restart round"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5 text-slate-300" />
-                    <span className="hidden sm:inline">Restart</span>
-                  </button>
+                <button
+                  id="btn-restart"
+                  onClick={handleRestartRound}
+                  className="bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 hover:border-white/20 px-2 sm:px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm shrink-0"
+                  title="Restart round"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-slate-300" />
+                  <span>Restart</span>
+                </button>
 
-                  <button
-                    id="btn-solution"
-                    onClick={handleSolutionClick}
-                    className="bg-white/5 border border-white/10 text-slate-200 hover:bg-rose-500/10 hover:border-rose-400/40 hover:text-rose-300 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
-                    title="View full BFS solution (awards 0 pts)"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Solution</span>
-                  </button>
-
-                  <button
-                    id="btn-duel-share"
-                    onClick={handleOpenShareDuel}
-                    className="bg-sky-500/15 border border-sky-400/40 text-sky-300 hover:bg-sky-500/25 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
-                    title="Open Duel Room & 6-Character Code"
-                  >
-                    <Swords className="w-3.5 h-3.5 text-sky-400" />
-                    <span>Duel</span>
-                  </button>
-
-                  <button
-                    id="btn-duel-join"
-                    onClick={handleOpenJoinDuel}
-                    className="bg-indigo-500/15 border border-indigo-400/40 text-indigo-300 hover:bg-indigo-500/25 px-2 sm:px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
-                    title="Join Duel by Room Code"
-                  >
-                    <span># Code</span>
-                  </button>
-                </div>
+                <button
+                  id="btn-solution"
+                  onClick={handleSolutionClick}
+                  className="bg-white/5 border border-white/10 text-slate-200 hover:bg-rose-500/10 hover:border-rose-400/40 hover:text-rose-300 px-2 sm:px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm shrink-0"
+                  title="View full BFS solution (awards 0 pts)"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Solution</span>
+                </button>
               </div>
             </div>
 
@@ -1850,7 +1863,7 @@ function WordLadderGame() {
                   if (e.key === "Backspace") { e.preventDefault(); handleBackspaceInput(); }
                   else if (e.key === "Enter") { e.preventDefault(); handleSubmitMove(undefined); }
                   else if (e.key === "ArrowLeft") { e.preventDefault(); setFocusedIndex((p) => Math.max(0, p - 1)); }
-                  else if (e.key === "ArrowRight") { e.preventDefault(); setFocusedIndex((p) => Math.min(3, p + 1)); }
+                  else if (e.key === "ArrowRight") { e.preventDefault(); setFocusedIndex((p) => Math.min(wordLength - 1, p + 1)); }
                 }}
                 className="sr-only opacity-0 absolute pointer-events-none w-0 h-0"
                 tabIndex={-1}

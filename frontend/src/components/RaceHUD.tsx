@@ -23,6 +23,8 @@ export const RaceHUD: React.FC<RaceHUDProps> = ({ roomState, onLeaveRace }) => {
   };
 
   const estimatedSteps = Math.max(1, roomState.estimatedSteps || 4);
+  const localPlayer = roomState.players.find((p) => p.isLocal);
+  const isLocalFinished = localPlayer?.finishedTime !== null;
 
   return (
     <div className="w-full max-w-4xl mx-auto mb-5 p-3.5 sm:p-4 rounded-2xl bg-[#090D1A]/90 backdrop-blur-xl border border-sky-400/40 shadow-[0_10px_35px_rgba(0,0,0,0.7),0_0_25px_rgba(56,189,248,0.2)] animate-fade-in relative z-20">
@@ -73,6 +75,21 @@ export const RaceHUD: React.FC<RaceHUDProps> = ({ roomState, onLeaveRace }) => {
           </button>
         </div>
       </div>
+
+      {/* Remote Winner Announcement Banner (Local player still racing) */}
+      {roomState.winner && !isLocalFinished && (
+        <div className="mb-3 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-between gap-2 text-xs text-amber-200 animate-pulse">
+          <div className="flex items-center gap-2">
+            <span className="text-base leading-none">🏆</span>
+            <span>
+              <strong className="text-amber-300 font-bold">{roomState.winner.nickname}</strong> finished 1st! Complete your ladder to place on the podium!
+            </span>
+          </div>
+          <span className="text-[10px] font-mono uppercase tracking-wider bg-amber-400/20 border border-amber-400/30 px-2 py-0.5 rounded text-amber-300 font-bold shrink-0">
+            Race In Progress
+          </span>
+        </div>
+      )}
 
       {/* Race Tracks */}
       <div className="space-y-3 pt-1">

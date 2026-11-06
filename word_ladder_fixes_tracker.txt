@@ -24,7 +24,7 @@ WORD LADDER PRO - STEP-BY-STEP BUGS & ENHANCEMENTS TRACKER
 
 [X] ITEM 5: Improve Multiplayer Finish Flow (Grace Period / Opponent Finish)
     - File: frontend/src/lib/realtimeRace.ts & frontend/src/components/RaceHUD.tsx
-    - Bug: When Player 1 finishes, handleRemoteFinish immediately set status = "podium" for all players, locking Player 2 out before they could finish for 2nd place.
+    - Bug: When Player 1 finishes, handleRemoteFinish immediately set status = "podium" for all players, locking Player 2 out before they can finish for 2nd place.
     - Solution: When a remote player finishes, local player stays in "racing" mode with a 30-second grace window, and RaceHUD displays an animated banner announcing the winner so remaining racers can finish and place on the podium. (SOLVED & VERIFIED)
 
 [X] ITEM 6: Clean up dead/orphaned component files
@@ -32,6 +32,10 @@ WORD LADDER PRO - STEP-BY-STEP BUGS & ENHANCEMENTS TRACKER
     - Files: DefeatModal.tsx, Header.tsx, WordLadder.tsx, ModeSelector.tsx, LobbyScreen.tsx
     - Solution: Safely deleted orphaned components no longer referenced anywhere in the project. (SOLVED & VERIFIED)
 
+[X] ITEM 7: Remove Legacy Classic Levels & Streamline Game Controls
+    - File: frontend/src/app/page.tsx
+    - Improvement: Completely removed the static 15-level "Classic" mode, level select dropdowns, and sidebar levels list. Replaced bottom controls with dedicated, balanced 1-click selectors for Word Length (3L, 4L, 5L) and Difficulty (Easy, Medium, Hard + New Puzzle button). (SOLVED & VERIFIED)
+
 ================================================================================
-PROGRESS: 6/6 SOLVED (100% COMPLETE)
+PROGRESS: 7/7 SOLVED (100% COMPLETE)
 ================================================================================

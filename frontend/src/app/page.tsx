@@ -60,7 +60,6 @@ import {
 import {
   HintResponse,
   SolverResult,
-  PREDEFINED_GAMES,
   THEMES_LIST,
   findShortestPathBFS,
   isValidWord,
@@ -113,19 +112,6 @@ function buildLeaderboard(playerScore: number | null, playerSteps: number, playe
   // Take top 5
   return entries.slice(0, 5).map((e, i) => ({ ...e, rank: i + 1 }));
 }
-
-// ─── Classic Levels ───────────────────────────────────────────────────────────
-const ALL_CLASSIC_LEVELS = [
-  ...PREDEFINED_GAMES.easy.slice(0, 5).map(([s, t], i) => ({
-    id: i + 1, start: s.toUpperCase(), target: t.toUpperCase(), difficulty: "easy" as const,
-  })),
-  ...PREDEFINED_GAMES.medium.slice(0, 5).map(([s, t], i) => ({
-    id: i + 6, start: s.toUpperCase(), target: t.toUpperCase(), difficulty: "medium" as const,
-  })),
-  ...PREDEFINED_GAMES.hard.slice(0, 5).map(([s, t], i) => ({
-    id: i + 11, start: s.toUpperCase(), target: t.toUpperCase(), difficulty: "hard" as const,
-  })),
-];
 
 const DEFAULT_STATS: UserStats = {
   played: 0,
@@ -191,11 +177,9 @@ function WordLadderGame() {
   const [raceModalInitialTab, setRaceModalInitialTab] = useState<"host" | "join" | "offline">("host");
 
   // ── Mode & Config ──────────────────────────────────────────────────────────
-  const [mode, setMode] = useState<"random" | "classic">("random");
   const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">("medium");
   const [wordLength, setWordLength] = useState<WordLength>(4);
   const [selectedTheme, setSelectedTheme] = useState<string | null>(null);
-  const [selectedLevelId, setSelectedLevelId] = useState<number>(1);
 
   // ── Puzzle State ───────────────────────────────────────────────────────────
   const [startWord, setStartWord] = useState<string>("COLD");
@@ -253,7 +237,6 @@ function WordLadderGame() {
 
   // ── Persistence ────────────────────────────────────────────────────────────
   const [stats, setStats] = useState<UserStats>(DEFAULT_STATS);
-  const [completedClassicGames, setCompletedClassicGames] = useState<Record<string, boolean>>({});
 
   // ── Live score preview (ticks down) ───────────────────────────────────────
   const stepsTaken = path.length - 1;
@@ -285,9 +268,6 @@ function WordLadderGame() {
 
         const savedStats = localStorage.getItem("word_ladder_stats");
         if (savedStats) setStats(JSON.parse(savedStats));
-
-        const savedClassic = localStorage.getItem("word_ladder_completed_classic");
-        if (savedClassic) setCompletedClassicGames(JSON.parse(savedClassic));
 
         const savedBestScore = localStorage.getItem("word_ladder_best_score");
         if (savedBestScore) {
@@ -945,19 +925,6 @@ function WordLadderGame() {
         saveBestScore(score, movesUsed, elapsedSeconds);
       }
 
-      if (mode === "classic") {
-        const key = `${startWord}_${targetWord}`;
-        setCompletedClassicGames((prev) => {
-          const updated = { ...prev, [key]: true };
-          if (typeof window !== "undefined") {
-            try {
-              localStorage.setItem("word_ladder_completed_classic", JSON.stringify(updated));
-            } catch {}
-          }
-          return updated;
-        });
-      }
-
       if (raceRoomState.status === "racing") {
         raceManagerRef.current?.broadcastFinish(elapsedSeconds, movesUsed);
       } else {
@@ -969,7 +936,7 @@ function WordLadderGame() {
     // No defeat — game is open-ended now.
   }, [
     isWon, isGameOver, currentInput, path, targetWord, estimatedSteps,
-    updateStats, mode, startWord, elapsedSeconds, hintsUsed, usedSolution,
+    updateStats, startWord, elapsedSeconds, hintsUsed, usedSolution,
     bestScore, saveBestScore, triggerError,
   ]);
 
@@ -1064,43 +1031,12 @@ function WordLadderGame() {
 
   // ── 1. Word Length Controller ──────────────────────────────────────────────
   const handleWordLengthChange = (newLen: WordLength) => {
-    if (mode === "classic") {
-      setMode("random");
-    }
     generateNewPuzzle(newLen, difficulty);
   };
 
   // ── 2. Difficulty Controller ───────────────────────────────────────────────
   const handleDifficultyChange = (newDiff: "easy" | "medium" | "hard") => {
     generateNewPuzzle(wordLengthRef.current, newDiff);
-  };
-
-  // ── 3. Game Mode Controller ────────────────────────────────────────────────
-  const handleGameModeChange = (newMode: "random" | "classic") => {
-    if (newMode === mode) return;
-    setMode(newMode);
-    if (newMode === "random") {
-      generateNewPuzzle(wordLengthRef.current, difficulty);
-    } else if (newMode === "classic") {
-      handleSelectClassicGame(selectedLevelId);
-    }
-  };
-
-  // ── 4. Classic Level Select Controller ─────────────────────────────────────
-  const handleSelectClassicGame = (lvlId: number) => {
-    const lvl = ALL_CLASSIC_LEVELS.find((l) => l.id === lvlId) || ALL_CLASSIC_LEVELS[0];
-    const lvlLength = (lvl.start.length as WordLength) || 4;
-    wordLengthRef.current = lvlLength;
-    setWordLength(lvlLength);
-    setSelectedLevelId(lvl.id);
-    setMode("classic");
-    setStartWord(lvl.start);
-    setTargetWord(lvl.target);
-    setDifficulty(lvl.difficulty);
-    const optPath = findShortestPathBFS(lvl.start, lvl.target);
-    setEstimatedSteps(optPath ? optPath.length - 1 : 4);
-    resetGameState(lvl.start, lvlLength);
-    mobileInputRef.current?.focus();
   };
 
   // ── Solution (with confirmation gate) ─────────────────────────────────────
@@ -1258,44 +1194,18 @@ function WordLadderGame() {
             <div className="space-y-2 shrink-0">
               <button
                 id="nav-play"
-                onClick={() => handleGameModeChange("random")}
-                className={`w-full text-left rounded-xl p-3 flex items-center justify-between transition-all cursor-pointer ${
-                  mode === "random"
-                    ? "bg-gradient-to-r from-amber-500/20 to-amber-500/5 border border-amber-400/60 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.12)]"
-                    : "hover:bg-white/5 text-slate-200 border border-transparent"
-                }`}
+                onClick={() => generateNewPuzzle(wordLengthRef.current, difficulty)}
+                className="w-full text-left rounded-xl p-3 flex items-center justify-between transition-all cursor-pointer bg-gradient-to-r from-amber-500/20 to-amber-500/5 border border-amber-400/60 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.12)]"
+                title="Generate a new solo word ladder puzzle"
               >
                 <div className="flex items-center gap-3">
                   <Gamepad2 className="w-4 h-4 text-amber-400" />
                   <div>
-                    <div className="text-xs font-bold text-white leading-tight">Play</div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">Solve word ladders</div>
+                    <div className="text-xs font-bold text-white leading-tight">Solo Play</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">Solve endless ladders</div>
                   </div>
                 </div>
-                {mode === "random" && <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shadow-[0_0_6px_#f59e0b]" />}
-              </button>
-
-              <button
-                id="nav-levels"
-                onClick={() => handleGameModeChange("classic")}
-                className={`w-full text-left rounded-xl p-3 flex items-center justify-between transition-all cursor-pointer ${
-                  mode === "classic"
-                    ? "bg-gradient-to-r from-amber-500/20 to-amber-500/5 border border-amber-400/60 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.12)]"
-                    : "hover:bg-white/5 text-slate-200 border border-transparent"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <Trophy className="w-4 h-4 text-amber-400" />
-                  <div>
-                    <div className="text-xs font-bold text-white leading-tight">Levels</div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">15 handpicked levels</div>
-                  </div>
-                </div>
-                {mode === "classic" ? (
-                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shadow-[0_0_6px_#f59e0b]" />
-                ) : (
-                  <span className="text-[10px] font-mono text-slate-400 font-bold px-1.5 py-0.5 rounded bg-white/5">15</span>
-                )}
+                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shadow-[0_0_6px_#f59e0b]" />
               </button>
 
               <button
@@ -1313,62 +1223,14 @@ function WordLadderGame() {
                         LIVE
                       </span>
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">Room codes & 1v1 race</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">Room codes &amp; 1v1 race</div>
                   </div>
                 </div>
               </button>
             </div>
 
-            {/* Middle Section: Dynamic based on Mode / Game state */}
-            {mode === "classic" ? (
-              <div className="flex-1 my-3 bg-[#070A14]/60 border border-white/10 rounded-xl p-3 flex flex-col overflow-hidden shadow-inner backdrop-blur-md">
-                <div className="flex items-center justify-between pb-2 border-b border-white/10 shrink-0">
-                  <div className="flex items-center gap-1.5">
-                    <Trophy className="w-3.5 h-3.5 text-amber-400" />
-                    <span className="text-[10px] uppercase font-bold tracking-wider text-slate-300">
-                      LEVEL SELECT
-                    </span>
-                  </div>
-                  <span className="text-[10px] font-mono font-bold text-amber-400 bg-amber-500/10 border border-amber-400/30 px-1.5 py-0.5 rounded">
-                    15 Levels
-                  </span>
-                </div>
-                <div className="flex-1 min-h-0 overflow-y-auto space-y-1 mt-2 pr-1 scrollbar-thin">
-                  {ALL_CLASSIC_LEVELS.map((lvl) => {
-                    const isCurrent = selectedLevelId === lvl.id && mode === "classic";
-                    const isDone = completedClassicGames[String(lvl.id)];
-                    return (
-                      <button
-                        key={lvl.id}
-                        onClick={() => handleSelectClassicGame(lvl.id)}
-                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-mono transition-all cursor-pointer ${
-                          isCurrent
-                            ? "bg-amber-500/20 border border-amber-400/60 text-amber-300 font-bold shadow-[0_0_8px_rgba(245,158,11,0.2)]"
-                            : isDone
-                            ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20"
-                            : "bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-bold text-slate-400">#{lvl.id}</span>
-                          <span className="font-bold tracking-wider">{lvl.start} ➔ {lvl.target}</span>
-                        </div>
-                        <span className={`text-[9px] uppercase px-1.5 py-0.5 rounded font-sans ${
-                          lvl.difficulty === "easy"
-                            ? "text-emerald-400 bg-emerald-500/10"
-                            : lvl.difficulty === "medium"
-                            ? "text-sky-400 bg-sky-500/10"
-                            : "text-rose-400 bg-rose-500/10"
-                        }`}>
-                          {lvl.difficulty}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
-              <div className="flex-1 my-3 bg-[#070A14]/60 border border-white/10 rounded-xl p-3 flex flex-col justify-between overflow-hidden shadow-inner backdrop-blur-md">
+            {/* Middle Section: Dynamic Step History or Mission Status */}
+            <div className="flex-1 my-3 bg-[#070A14]/60 border border-white/10 rounded-xl p-3 flex flex-col justify-between overflow-hidden shadow-inner backdrop-blur-md">
                 {path.length > 1 ? (
                   <div className="flex flex-col h-full justify-between">
                     <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10 shrink-0">
@@ -1475,7 +1337,6 @@ function WordLadderGame() {
                   </div>
                 )}
               </div>
-            )}
 
             {/* Footer Quote */}
             <div className="border-t border-white/10 pt-3 px-2 flex items-center gap-2 shrink-0">
@@ -1879,98 +1740,70 @@ function WordLadderGame() {
               )}
             </div>
 
-            {/* ── BOTTOM: GAME MODE + CONTEXTUAL CONTROLS ────────────── */}
+            {/* ── BOTTOM: WORD LENGTH & DIFFICULTY CONTROLS ────────────── */}
             <div className="grid grid-cols-12 gap-4 pt-2 border-t border-white/10">
-              {/* Game Mode */}
+              {/* Word Length */}
               <div className="col-span-12 md:col-span-6 space-y-2">
-                <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5">
-                  <Layers className="w-3 h-3 text-amber-400" />
-                  <span>GAME MODE</span>
+                <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <Layers className="w-3 h-3 text-amber-400" />
+                    <span>WORD LENGTH</span>
+                  </div>
+                  <span className="text-amber-400 font-mono text-[10px] font-bold">{wordLength} Letters</span>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { id: "random" as const, label: "Random", sub: "Endless" },
-                    { id: "classic" as const, label: "Classic", sub: "15 Levels" },
-                  ].map(({ id, label, sub }) => (
+                <div id="word-length-selector" className="grid grid-cols-3 gap-2">
+                  {([3, 4, 5] as WordLength[]).map((len) => (
                     <button
-                      key={id}
-                      id={`mode-${id}`}
-                      onClick={() => handleGameModeChange(id)}
+                      key={len}
+                      type="button"
+                      id={`len-${len}`}
+                      onClick={() => handleWordLengthChange(len)}
                       className={`p-2 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
-                        mode === id
+                        wordLength === len
                           ? "border border-amber-400/70 bg-amber-500/15 text-amber-300 shadow-sm"
-                          : "bg-white/5 border border-white/10 text-slate-400 hover:text-slate-200"
+                          : "bg-white/5 border border-white/10 text-slate-400 hover:text-slate-200 hover:bg-white/10"
                       }`}
+                      aria-label={`${len} letter words`}
                     >
-                      <span className="text-xs font-bold leading-tight">{label}</span>
-                      <span className="text-[10px] text-slate-400 mt-0.5">{sub}</span>
+                      <span className="text-xs font-bold leading-tight">{len} Letters</span>
+                      <span className="text-[10px] text-slate-400 mt-0.5">{len}L Mode</span>
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Contextual Controls */}
+              {/* Difficulty */}
               <div className="col-span-12 md:col-span-6 space-y-2">
-                {mode === "classic" ? (
-                  <div>
-                    <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
-                      <span>SELECT LEVEL (1-15)</span>
-                      <span className="text-amber-400 text-[10px] font-mono">Level {selectedLevelId}</span>
-                    </div>
-                    <select
-                      id="classic-level-select"
-                      value={selectedLevelId}
-                      onChange={(e) => handleSelectClassicGame(Number(e.target.value))}
-                      className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-bold text-white focus:outline-none focus:border-amber-400/70 cursor-pointer"
+                <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center justify-between">
+                  <span>DIFFICULTY</span>
+                  <button
+                    onClick={() => generateNewPuzzle(wordLengthRef.current, difficulty)}
+                    className="text-amber-400 hover:underline font-bold text-[10px] cursor-pointer flex items-center gap-1"
+                  >
+                    <span>New Puzzle</span>
+                    <span>↺</span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(["easy", "medium", "hard"] as const).map((diff) => (
+                    <button
+                      key={diff}
+                      type="button"
+                      id={`diff-${diff}`}
+                      onClick={() => handleDifficultyChange(diff)}
+                      className={`p-2 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-all capitalize ${
+                        difficulty === diff
+                          ? "border border-amber-400/70 bg-amber-500/15 text-amber-300 shadow-sm"
+                          : "bg-white/5 border border-white/10 text-slate-400 hover:text-slate-200 hover:bg-white/10"
+                      }`}
                     >
-                      {ALL_CLASSIC_LEVELS.map((lvl) => {
-                        const isDone = completedClassicGames[`${lvl.start}_${lvl.target}`];
-                        return (
-                          <option key={lvl.id} value={lvl.id} className="bg-[#0B101E] text-white">
-                            Level {lvl.id}: {lvl.start} → {lvl.target} ({lvl.difficulty}) {isDone ? "✓" : ""}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </div>
-                ) : (
-                  <div>
-                    <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
-                      <span>DIFFICULTY &amp; WORD LENGTH</span>
-                      <button onClick={() => generateNewPuzzle(wordLengthRef.current, difficulty)} className="text-amber-400 hover:underline font-bold text-[10px] cursor-pointer">New ↺</button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <select
-                        id="difficulty-select"
-                        value={difficulty}
-                        onChange={(e) => handleDifficultyChange(e.target.value as "easy" | "medium" | "hard")}
-                        className="bg-white/5 border border-white/10 rounded-xl px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-400/70 cursor-pointer"
-                      >
-                        <option value="easy" className="bg-[#0B101E] text-white">Easy (3-4 steps)</option>
-                        <option value="medium" className="bg-[#0B101E] text-white">Medium (5-6 steps)</option>
-                        <option value="hard" className="bg-[#0B101E] text-white">Hard (7+ steps)</option>
-                      </select>
-                      {/* 3 Compact Pill Buttons for 3L | 4L | 5L */}
-                      <div id="word-length-selector" className="grid grid-cols-3 gap-1 bg-white/5 border border-white/10 rounded-xl p-1">
-                        {([3, 4, 5] as WordLength[]).map((len) => (
-                          <button
-                            key={len}
-                            type="button"
-                            onClick={() => handleWordLengthChange(len)}
-                            className={`py-1 rounded-lg text-xs font-bold font-mono transition-all cursor-pointer ${
-                              wordLength === len
-                                ? "bg-amber-500/25 border border-amber-400/70 text-amber-300 shadow-[0_0_8px_rgba(245,158,11,0.25)]"
-                                : "text-slate-400 hover:text-white hover:bg-white/5"
-                            }`}
-                            aria-label={`${len} letter words`}
-                          >
-                            {len}L
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
+                      <span className="text-xs font-bold leading-tight">{diff}</span>
+                      <span className="text-[10px] text-slate-400 mt-0.5">
+                        {diff === "easy" ? "3-4 steps" : diff === "medium" ? "5-6 steps" : "7+ steps"}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

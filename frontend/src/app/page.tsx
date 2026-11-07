@@ -66,6 +66,7 @@ import {
   getWordNeighbors,
 } from "@/lib/gameEngine";
 import { sounds } from "@/lib/soundEffects";
+import { CURATED_LEVELS } from "@/lib/levels";
 
 // ─── Scoring Constants ────────────────────────────────────────────────────────
 const BASE_SCORE = 1000;
@@ -176,27 +177,28 @@ function WordLadderGame() {
   const raceManagerRef = useRef<RealtimeRaceManager | null>(null);
   const [raceModalInitialTab, setRaceModalInitialTab] = useState<"host" | "join" | "offline">("host");
 
-  // ── Mode & Config ──────────────────────────────────────────────────────────
-  const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">("medium");
-  const [wordLength, setWordLength] = useState<WordLength>(4);
+  // ── Mode & Curated Levels State ────────────────────────────────────────────
+  const [currentLevelIndex, setCurrentLevelIndex] = useState<number>(0);
+  const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">(CURATED_LEVELS[0].difficulty);
+  const [wordLength, setWordLength] = useState<WordLength>(CURATED_LEVELS[0].wordLength);
   const [selectedTheme, setSelectedTheme] = useState<string | null>(null);
 
   // ── Puzzle State ───────────────────────────────────────────────────────────
-  const [startWord, setStartWord] = useState<string>("COLD");
-  const [targetWord, setTargetWord] = useState<string>("WARM");
-  const [estimatedSteps, setEstimatedSteps] = useState<number>(4);
-  const [stepHistory, setStepHistory] = useState<string[]>(["COLD"]);
+  const [startWord, setStartWord] = useState<string>(CURATED_LEVELS[0].start);
+  const [targetWord, setTargetWord] = useState<string>(CURATED_LEVELS[0].target);
+  const [estimatedSteps, setEstimatedSteps] = useState<number>(CURATED_LEVELS[0].optimalSteps);
+  const [stepHistory, setStepHistory] = useState<string[]>([CURATED_LEVELS[0].start]);
   const path = stepHistory;
   const setPath = setStepHistory;
 
   // ── Input State ────────────────────────────────────────────────────────────
-  const [currentInput, setCurrentInput] = useState<string[]>(Array(4).fill(""));
+  const [currentInput, setCurrentInput] = useState<string[]>(Array(CURATED_LEVELS[0].wordLength).fill(""));
   const [focusedIndex, setFocusedIndex] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [shakeInput, setShakeInput] = useState<boolean>(false);
   const [successGlow, setSuccessGlow] = useState<boolean>(false);
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
-  const inputTileRefs = useRef<(HTMLButtonElement | null)[]>(Array(4).fill(null));
+  const inputTileRefs = useRef<(HTMLButtonElement | null)[]>(Array(CURATED_LEVELS[0].wordLength).fill(null));
   const autoSubmitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Scoring / Timer State ──────────────────────────────────────────────────
@@ -435,6 +437,29 @@ function WordLadderGame() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // ── Curated Level Loader ───────────────────────────────────────────────────
+  const loadLevel = useCallback(
+    (index: number) => {
+      const clampedIndex = Math.max(0, Math.min(index, CURATED_LEVELS.length - 1));
+      const lvl = CURATED_LEVELS[clampedIndex];
+      setCurrentLevelIndex(clampedIndex);
+      wordLengthRef.current = lvl.wordLength;
+      setWordLength(lvl.wordLength);
+      setDifficulty(lvl.difficulty);
+      setStartWord(lvl.start);
+      setTargetWord(lvl.target);
+      setEstimatedSteps(lvl.optimalSteps);
+      setChallengeDuel(null);
+      resetGameState(lvl.start, lvl.wordLength);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem("word_ladder_current_level", clampedIndex.toString());
+        } catch {}
+      }
+    },
+    [resetGameState]
+  );
+
   // ── Synchronize Board when Race Starts ────────────────────────────────────
   useEffect(() => {
     if (raceRoomState.status === "racing" && raceRoomState.startWord) {
@@ -642,10 +667,22 @@ function WordLadderGame() {
       }
     }
 
-    // Default: generate standard puzzle
-    generateNewPuzzle(4, "medium");
+    // Default: load saved curated level so it NEVER changes randomly on refresh!
+    if (typeof window !== "undefined") {
+      try {
+        const savedLevelStr = localStorage.getItem("word_ladder_current_level");
+        if (savedLevelStr !== null) {
+          const parsed = parseInt(savedLevelStr, 10);
+          if (!isNaN(parsed) && parsed >= 0 && parsed < CURATED_LEVELS.length) {
+            loadLevel(parsed);
+            return;
+          }
+        }
+      } catch {}
+    }
+    loadLevel(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+  }, [searchParams, loadLevel]);
 
   // ── Live Race & In-Game Duel Modal Handlers ────────────────────────────────
   const handleOpenRaceModal = useCallback((tab: "host" | "join" | "offline" = "host") => {
@@ -925,6 +962,14 @@ function WordLadderGame() {
         saveBestScore(score, movesUsed, elapsedSeconds);
       }
 
+      // Save next level in linear progression so refreshing never loses progress
+      if (typeof window !== "undefined") {
+        try {
+          const nextIdx = (currentLevelIndex + 1) % CURATED_LEVELS.length;
+          localStorage.setItem("word_ladder_current_level", nextIdx.toString());
+        } catch {}
+      }
+
       if (raceRoomState.status === "racing") {
         raceManagerRef.current?.broadcastFinish(elapsedSeconds, movesUsed);
       } else {
@@ -937,7 +982,7 @@ function WordLadderGame() {
   }, [
     isWon, isGameOver, currentInput, path, targetWord, estimatedSteps,
     updateStats, startWord, elapsedSeconds, hintsUsed, usedSolution,
-    bestScore, saveBestScore, triggerError,
+    bestScore, saveBestScore, triggerError, currentLevelIndex,
   ]);
 
   // Keep ref in sync with latest handler
@@ -987,13 +1032,25 @@ function WordLadderGame() {
     isWon, isGameOver, isHintOpen, isVictoryOpen, isSolveOpen, isRulesOpen, isStatsOpen, showSolveConfirm, wordLength,
   ]);
 
-  // ── Auto-Step (was "Random / Valid word") ─────────────────────────────────
+  // ── Auto-Step (Smart Pathfinding with Fallback) ───────────────────────────
   const handleAutoStep = () => {
     const currentWord = path[path.length - 1];
-    const neighbors = getWordNeighbors(currentWord);
-    if (neighbors.length > 0) {
-      const randomWord = neighbors[Math.floor(Math.random() * neighbors.length)].toUpperCase();
-      const letters = randomWord.split("");
+    let nextCandidate: string | null = null;
+
+    // 1. Try BFS optimal path first
+    const bfsPath = findShortestPathBFS(currentWord, targetWord);
+    if (bfsPath && bfsPath.length >= 2) {
+      nextCandidate = bfsPath[1].toUpperCase();
+    } else {
+      // 2. Fallback to valid neighbor
+      const neighbors = getWordNeighbors(currentWord);
+      if (neighbors.length > 0) {
+        nextCandidate = neighbors[Math.floor(Math.random() * neighbors.length)].toUpperCase();
+      }
+    }
+
+    if (nextCandidate) {
+      const letters = nextCandidate.split("");
       setCurrentInput(letters);
       setFocusedIndex(wordLength - 1);
       setErrorMessage(null);
@@ -1031,12 +1088,23 @@ function WordLadderGame() {
 
   // ── 1. Word Length Controller ──────────────────────────────────────────────
   const handleWordLengthChange = (newLen: WordLength) => {
-    generateNewPuzzle(newLen, difficulty);
+    const matchIdx = CURATED_LEVELS.findIndex((l) => l.wordLength === newLen);
+    if (matchIdx !== -1) {
+      loadLevel(matchIdx);
+    }
   };
 
   // ── 2. Difficulty Controller ───────────────────────────────────────────────
   const handleDifficultyChange = (newDiff: "easy" | "medium" | "hard") => {
-    generateNewPuzzle(wordLengthRef.current, newDiff);
+    const matchIdx = CURATED_LEVELS.findIndex(
+      (l) => l.difficulty === newDiff && l.wordLength === wordLength
+    );
+    if (matchIdx !== -1) {
+      loadLevel(matchIdx);
+    } else {
+      const fallbackIdx = CURATED_LEVELS.findIndex((l) => l.difficulty === newDiff);
+      if (fallbackIdx !== -1) loadLevel(fallbackIdx);
+    }
   };
 
   // ── Solution (with confirmation gate) ─────────────────────────────────────
@@ -1194,9 +1262,9 @@ function WordLadderGame() {
             <div className="space-y-2 shrink-0">
               <button
                 id="nav-play"
-                onClick={() => generateNewPuzzle(wordLengthRef.current, difficulty)}
+                onClick={() => loadLevel(currentLevelIndex)}
                 className="w-full text-left rounded-xl p-3 flex items-center justify-between transition-all cursor-pointer bg-gradient-to-r from-amber-500/20 to-amber-500/5 border border-amber-400/60 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.12)]"
-                title="Generate a new solo word ladder puzzle"
+                title="Solo Play (Current Level)"
               >
                 <div className="flex items-center gap-3">
                   <Gamepad2 className="w-4 h-4 text-amber-400" />
@@ -1777,7 +1845,7 @@ function WordLadderGame() {
                 <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center justify-between">
                   <span>DIFFICULTY</span>
                   <button
-                    onClick={() => generateNewPuzzle(wordLengthRef.current, difficulty)}
+                    onClick={() => loadLevel((currentLevelIndex + 1) % CURATED_LEVELS.length)}
                     className="text-amber-400 hover:underline font-bold text-[10px] cursor-pointer flex items-center gap-1"
                   >
                     <span>New Puzzle</span>
@@ -1909,7 +1977,11 @@ function WordLadderGame() {
         elapsedSeconds={elapsedSeconds}
         hintsUsed={hintsUsed}
         usedSolution={usedSolution}
-        onNextPuzzle={() => { setIsVictoryOpen(false); generateNewPuzzle(wordLengthRef.current, difficulty); }}
+        onNextPuzzle={() => {
+          setIsVictoryOpen(false);
+          const nextIdx = (currentLevelIndex + 1) % CURATED_LEVELS.length;
+          loadLevel(nextIdx);
+        }}
         onPlayAgain={() => { setIsVictoryOpen(false); handleRestartRound(); }}
         challengeDuel={challengeDuel}
         onShareChallenge={handleOpenShareDuel}

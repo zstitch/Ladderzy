@@ -52,18 +52,26 @@ const COMMON_WORDS_SET: Set<string> = new Set(
     .filter((w) => !OBSCURE_WORDS_BLOCKLIST.has(w))
 );
 
+const EXTRA_WORDS_BY_LENGTH: Record<WordLength, string[]> = {
+  3: ["cat", "cot", "cog", "dog", "sun", "sin", "sir", "air", "aim", "arm", "are", "ace", "ice", "sue", "cue", "due"],
+  4: [],
+  5: ["juise", "guise", "joice", "voice", "juice", "juicy"],
+};
+
 const WORDS_BY_LENGTH: Record<WordLength, Set<string>> = {
-  3: new Set(
-    ((wordData as any).words_by_length?.["3"] || [])
+  3: new Set([
+    ...((wordData as any).words_by_length?.["3"] || [])
       .map((w: string) => w.toLowerCase())
-      .filter((w: string) => !OBSCURE_WORDS_BLOCKLIST.has(w))
-  ),
+      .filter((w: string) => !OBSCURE_WORDS_BLOCKLIST.has(w)),
+    ...EXTRA_WORDS_BY_LENGTH[3],
+  ]),
   4: COMMON_WORDS_SET,
-  5: new Set(
-    ((wordData as any).words_by_length?.["5"] || [])
+  5: new Set([
+    ...((wordData as any).words_by_length?.["5"] || [])
       .map((w: string) => w.toLowerCase())
-      .filter((w: string) => !OBSCURE_WORDS_BLOCKLIST.has(w))
-  ),
+      .filter((w: string) => !OBSCURE_WORDS_BLOCKLIST.has(w)),
+    ...EXTRA_WORDS_BY_LENGTH[5],
+  ]),
 };
 
 const PREDEFINED_GAMES_BY_LENGTH: Record<WordLength, Record<"easy" | "medium" | "hard", [string, string][]>> =

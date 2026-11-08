@@ -18,6 +18,8 @@ interface VictoryModalProps {
     challengerName: string;
     challengerScore: number;
   } | null;
+  playerName?: string;
+  playerAvatar?: string;
   onShareChallenge?: () => void;
   copiedChallenge?: boolean;
 }
@@ -33,6 +35,8 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   onNextPuzzle,
   onPlayAgain,
   challengeDuel,
+  playerName,
+  playerAvatar,
   onShareChallenge,
   copiedChallenge,
 }) => {
@@ -74,8 +78,9 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 
   const handleShare = () => {
     const score = finalScore !== null ? `${finalScore} pts` : "—";
+    const playerPrefix = playerName ? `${playerAvatar || "👑"} ${playerName} - ` : "";
     const text =
-      `🎉 Word Ladder PRO Solved!\n` +
+      `🎉 ${playerPrefix}Word Ladder PRO Solved!\n` +
       `Ladder: ${path[0]} ➔ ${path[path.length - 1]}\n` +
       `Moves: ${movesUsed} (Optimal: ~${estimatedSteps})\n` +
       `Time: ${formatTime(elapsedSeconds)}\n` +
@@ -96,7 +101,9 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
         </div>
 
         <h2 className="text-2xl font-black text-white tracking-wide">CONGRATULATIONS!</h2>
-        <p className="text-xs font-bold text-amber-400 mt-1 uppercase tracking-widest">Word Ladder Solved!</p>
+        <p className="text-xs font-bold text-amber-400 mt-1 uppercase tracking-widest">
+          {playerName ? `${playerAvatar || "👑"} ${playerName} • Puzzle Solved!` : "Word Ladder Solved!"}
+        </p>
 
         {/* Star Rating */}
         <div className="flex items-center justify-center gap-1.5 my-3.5">

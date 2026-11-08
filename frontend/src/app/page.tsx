@@ -27,6 +27,8 @@ import {
   Swords,
   Check,
   KeyRound,
+  User,
+  LogOut,
 } from "lucide-react";
 
 import { HintModal } from "@/components/HintModal";
@@ -208,6 +210,8 @@ function WordLadderGame() {
   const [usedSolution, setUsedSolution] = useState<boolean>(false);
   const [finalScore, setFinalScore] = useState<number | null>(null);
   const [userProfile, setUserProfile] = useState<PlayerProfile | null>(null);
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState<boolean>(false);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
   const effectivePlayerName = userProfile
     ? `${userProfile.avatar} ${userProfile.nickname}`
     : "YOU";
@@ -305,7 +309,7 @@ function WordLadderGame() {
         }
       });
 
-      const { data: authSub } = supabase.auth.onAuthStateChange((_event, session) => {
+      const { data: authSub } = supabase.auth.onAuthStateChange((event, session) => {
         if (session?.user) {
           const u = session.user;
           const meta = u.user_metadata || {};
@@ -322,6 +326,11 @@ function WordLadderGame() {
           try {
             localStorage.setItem("wordladder_user", JSON.stringify(profile));
           } catch {}
+        } else if (event === "SIGNED_OUT") {
+          setUserProfile(null);
+          try {
+            localStorage.removeItem("wordladder_user");
+          } catch {}
         }
       });
 
@@ -330,6 +339,27 @@ function WordLadderGame() {
       };
     }
   }, []);
+
+  // ── Profile Dropdown Click-Outside & Escape Listener ───────────────────────
+  useEffect(() => {
+    if (!isProfileMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setIsProfileMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isProfileMenuOpen]);
 
   // ── Realtime Race Manager Lifecycle ───────────────────────────────────────
   useEffect(() => {
@@ -1161,7 +1191,7 @@ function WordLadderGame() {
       <div className="fixed inset-0 bg-gradient-to-b from-[#070A12]/40 via-transparent to-[#070A12]/50 pointer-events-none z-0" />
 
       {/* ── TOP NAV BAR ─────────────────────────────────────────────────── */}
-      <header className="relative z-10 w-full">
+      <header className="relative z-30 w-full">
         <div className="max-w-[1380px] mx-auto px-6 pt-4 pb-3 flex items-center justify-between">
           {/* Logo */}
           <div className="flex items-center gap-3">
@@ -1211,17 +1241,102 @@ function WordLadderGame() {
             </button>
 
             {userProfile ? (
-              <button
-                id="btn-user-profile"
-                onClick={() => setIsAuthOpen(true)}
-                className="bg-[#0F1526]/80 backdrop-blur-md border border-amber-400/50 hover:border-amber-400 rounded-xl px-2.5 py-1.5 text-white transition-all cursor-pointer shadow-sm flex items-center gap-1.5 text-xs font-bold"
-                title="Manage Player Profile"
-              >
-                <span className="text-sm leading-none">{userProfile.avatar}</span>
-                <span className="max-w-[100px] truncate leading-none text-amber-300 font-mono">
-                  {userProfile.nickname}
-                </span>
-              </button>
+              <div className="relative z-40" ref={profileMenuRef}>
+                <button
+                  id="btn-user-profile"
+                  onClick={() => setIsProfileMenuOpen((prev) => !prev)}
+                  className="bg-[#0F1526]/80 backdrop-blur-md border border-amber-400/50 hover:border-amber-400 rounded-xl px-2.5 py-1.5 text-white transition-all cursor-pointer shadow-sm flex items-center gap-1.5 text-xs font-bold"
+                  title="Player Profile Menu"
+                  aria-expanded={isProfileMenuOpen}
+                  aria-haspopup="true"
+                >
+                  <span className="text-sm leading-none">{userProfile.avatar}</span>
+                  <span className="max-w-[100px] truncate leading-none text-amber-300 font-mono">
+                    {userProfile.nickname}
+                  </span>
+                </button>
+
+                {/* Floating Profile Dropdown Menu */}
+                {isProfileMenuOpen && (
+                  <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-[#0B101E]/95 backdrop-blur-2xl border border-amber-400/40 shadow-[0_12px_40px_rgba(0,0,0,0.8),0_0_20px_rgba(245,158,11,0.2)] p-2.5 text-slate-100 z-50 animate-pop">
+                    {/* Header: Avatar, Nickname, Badge */}
+                    <div className="flex items-center gap-3 p-2 rounded-xl bg-white/5 border border-white/10 mb-2">
+                      <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-xl shadow-inner shrink-0">
+                        {userProfile.avatar}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-bold text-amber-300 truncate font-mono">
+                          {userProfile.nickname}
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate flex items-center gap-1">
+                          {userProfile.email ? (
+                            <span>{userProfile.email}</span>
+                          ) : (
+                            <span className="px-1.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-[9px] font-bold">
+                              Guest Player
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Menu Actions */}
+                    <div className="space-y-1">
+                      <button
+                        onClick={() => {
+                          setIsProfileMenuOpen(false);
+                          setIsAuthOpen(true);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:text-white hover:bg-amber-500/15 hover:border hover:border-amber-400/30 transition-all text-left cursor-pointer"
+                      >
+                        <User className="w-4 h-4 text-amber-400 shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <div>Edit Profile</div>
+                          <div className="text-[10px] text-slate-400 font-normal">Change name & avatar</div>
+                        </div>
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          setIsProfileMenuOpen(false);
+                          setIsStatsOpen(true);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:text-white hover:bg-sky-500/15 hover:border hover:border-sky-400/30 transition-all text-left cursor-pointer"
+                      >
+                        <BarChart3 className="w-4 h-4 text-sky-400 shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <div>View Statistics</div>
+                          <div className="text-[10px] text-slate-400 font-normal">Win rate & best streaks</div>
+                        </div>
+                      </button>
+
+                      <div className="my-1 border-t border-white/10" />
+
+                      <button
+                        onClick={async () => {
+                          setIsProfileMenuOpen(false);
+                          if (isSupabaseConfigured && supabase) {
+                            try {
+                              await supabase.auth.signOut();
+                            } catch {}
+                          }
+                          try {
+                            localStorage.removeItem("wordladder_user");
+                          } catch {}
+                          setUserProfile(null);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-300 hover:text-rose-200 hover:bg-rose-500/15 hover:border hover:border-rose-400/30 transition-all text-left cursor-pointer"
+                      >
+                        <LogOut className="w-4 h-4 text-rose-400 shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <div>Sign Out</div>
+                          <div className="text-[10px] text-rose-300/60 font-normal">Clear profile & sign out</div>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : (
               <button
                 id="btn-auth-open"
@@ -1977,6 +2092,8 @@ function WordLadderGame() {
         elapsedSeconds={elapsedSeconds}
         hintsUsed={hintsUsed}
         usedSolution={usedSolution}
+        playerName={userProfile?.nickname}
+        playerAvatar={userProfile?.avatar}
         onNextPuzzle={() => {
           setIsVictoryOpen(false);
           const nextIdx = (currentLevelIndex + 1) % CURATED_LEVELS.length;

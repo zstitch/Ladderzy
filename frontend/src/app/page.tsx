@@ -87,16 +87,39 @@ interface LeaderboardEntry {
   isPlayer?: boolean;
 }
 
-const SEED_ENTRIES: Omit<LeaderboardEntry, "rank">[] = [
-  { name: "LexiMaster", score: 940, steps: 4, timeSeconds: 12 },
-  { name: "NovaSolve",  score: 870, steps: 4, timeSeconds: 28 },
-  { name: "Aryan",      score: 810, steps: 5, timeSeconds: 22 },
-  { name: "Zeynep",     score: 755, steps: 5, timeSeconds: 38 },
-  { name: "WordWizard", score: 690, steps: 6, timeSeconds: 45 },
-];
+const SEED_ENTRIES_BY_LENGTH: Record<WordLength, Omit<LeaderboardEntry, "rank">[]> = {
+  3: [
+    { name: "LexiMaster", score: 960, steps: 3, timeSeconds: 8 },
+    { name: "NovaSolve",  score: 890, steps: 3, timeSeconds: 18 },
+    { name: "Aryan",      score: 820, steps: 4, timeSeconds: 15 },
+    { name: "Zeynep",     score: 760, steps: 4, timeSeconds: 25 },
+    { name: "WordWizard", score: 710, steps: 5, timeSeconds: 30 },
+  ],
+  4: [
+    { name: "LexiMaster", score: 940, steps: 4, timeSeconds: 12 },
+    { name: "NovaSolve",  score: 870, steps: 4, timeSeconds: 28 },
+    { name: "Aryan",      score: 810, steps: 5, timeSeconds: 22 },
+    { name: "Zeynep",     score: 755, steps: 5, timeSeconds: 38 },
+    { name: "WordWizard", score: 690, steps: 6, timeSeconds: 45 },
+  ],
+  5: [
+    { name: "LexiMaster", score: 910, steps: 5, timeSeconds: 19 },
+    { name: "NovaSolve",  score: 850, steps: 5, timeSeconds: 34 },
+    { name: "Aryan",      score: 790, steps: 6, timeSeconds: 29 },
+    { name: "Zeynep",     score: 730, steps: 6, timeSeconds: 42 },
+    { name: "WordWizard", score: 660, steps: 7, timeSeconds: 52 },
+  ],
+};
 
-function buildLeaderboard(playerScore: number | null, playerSteps: number, playerTime: number, playerName: string): LeaderboardEntry[] {
-  const entries: Omit<LeaderboardEntry, "rank">[] = [...SEED_ENTRIES];
+function buildLeaderboard(
+  playerScore: number | null,
+  playerSteps: number,
+  playerTime: number,
+  playerName: string,
+  len: WordLength = 4
+): LeaderboardEntry[] {
+  const seedPool = SEED_ENTRIES_BY_LENGTH[len] || SEED_ENTRIES_BY_LENGTH[4];
+  const entries: Omit<LeaderboardEntry, "rank">[] = [...seedPool];
 
   if (playerScore !== null) {
     // Insert player entry
@@ -112,8 +135,16 @@ function buildLeaderboard(playerScore: number | null, playerSteps: number, playe
   // Sort by score descending, stable
   entries.sort((a, b) => b.score - a.score);
 
-  // Take top 5
-  return entries.slice(0, 5).map((e, i) => ({ ...e, rank: i + 1 }));
+  const ranked = entries.map((e, i) => ({ ...e, rank: i + 1 }));
+  const playerRanked = ranked.find((e) => e.isPlayer);
+
+  // If player is within top 5, return top 5
+  if (!playerRanked || playerRanked.rank <= 5) {
+    return ranked.slice(0, 5);
+  }
+
+  // If player is outside top 5, show top 4 + player entry so the player ALWAYS sees their own score & rank
+  return [...ranked.slice(0, 4), playerRanked];
 }
 
 const DEFAULT_STATS: UserStats = {
@@ -207,6 +238,7 @@ function WordLadderGame() {
   const [timerActive, setTimerActive] = useState<boolean>(false);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [hintsUsed, setHintsUsed] = useState<number>(0);
+  const hintsUsedRef = useRef<number>(0);
   const [usedSolution, setUsedSolution] = useState<boolean>(false);
   const [finalScore, setFinalScore] = useState<number | null>(null);
   const [userProfile, setUserProfile] = useState<PlayerProfile | null>(null);
@@ -215,9 +247,13 @@ function WordLadderGame() {
   const effectivePlayerName = userProfile
     ? `${userProfile.avatar} ${userProfile.nickname}`
     : "YOU";
-  const [bestScore, setBestScore] = useState<number | null>(null);
-  const [bestSteps, setBestSteps] = useState<number>(0);
-  const [bestTime, setBestTime] = useState<number>(0);
+  const [bestScoresByLength, setBestScoresByLength] = useState<
+    Record<WordLength, { score: number; steps: number; time: number } | null>
+  >({ 3: null, 4: null, 5: null });
+  const currentBest = bestScoresByLength[wordLength] || (wordLength === 4 ? bestScoresByLength[4] : null);
+  const bestScore = currentBest?.score ?? null;
+  const bestSteps = currentBest?.steps ?? 0;
+  const bestTime = currentBest?.time ?? 0;
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // ── Game Condition ─────────────────────────────────────────────────────────
@@ -248,8 +284,25 @@ function WordLadderGame() {
   const stepsTaken = path.length - 1;
   const liveScore = computeScore(stepsTaken, estimatedSteps, elapsedSeconds, hintsUsed, usedSolution);
 
-  // ── Leaderboard ────────────────────────────────────────────────────────────
-  const leaderboardEntries = buildLeaderboard(bestScore, bestSteps, bestTime, effectivePlayerName);
+  // ── Leaderboard (Live dynamic sync while playing / on victory) ──────────────
+  const isRoundActive = timerActive || stepsTaken > 0 || hintsUsed > 0 || isWon || finalScore !== null;
+  const currentLeaderboardScore = isRoundActive
+    ? (finalScore !== null ? finalScore : liveScore)
+    : bestScore;
+  const currentLeaderboardSteps = isRoundActive
+    ? stepsTaken
+    : (bestScore !== null ? bestSteps : 0);
+  const currentLeaderboardTime = isRoundActive
+    ? elapsedSeconds
+    : (bestScore !== null ? bestTime : 0);
+
+  const leaderboardEntries = buildLeaderboard(
+    currentLeaderboardScore,
+    currentLeaderboardSteps,
+    currentLeaderboardTime,
+    effectivePlayerName,
+    wordLength
+  );
 
   // ── Format seconds → MM:SS ─────────────────────────────────────────────────
   const formatTime = (secs: number) => {
@@ -275,13 +328,18 @@ function WordLadderGame() {
         const savedStats = localStorage.getItem("word_ladder_stats");
         if (savedStats) setStats(JSON.parse(savedStats));
 
-        const savedBestScore = localStorage.getItem("word_ladder_best_score");
-        if (savedBestScore) {
-          const parsed = JSON.parse(savedBestScore);
-          setBestScore(parsed.score ?? null);
-          setBestSteps(parsed.steps ?? 0);
-          setBestTime(parsed.time ?? 0);
+        const loaded: Record<WordLength, { score: number; steps: number; time: number } | null> = { 3: null, 4: null, 5: null };
+        ([3, 4, 5] as WordLength[]).forEach((len) => {
+          const saved = localStorage.getItem(`word_ladder_best_score_${len}`);
+          if (saved) {
+            try { loaded[len] = JSON.parse(saved); } catch {}
+          }
+        });
+        const legacy = localStorage.getItem("word_ladder_best_score");
+        if (legacy && !loaded[4]) {
+          try { loaded[4] = JSON.parse(legacy); } catch {}
         }
+        setBestScoresByLength(loaded);
       } catch {
         // Private mode fallback
       }
@@ -456,8 +514,9 @@ function WordLadderGame() {
     setTimerActive(false);
     setElapsedSeconds(0);
     setHintsUsed(0);
+    hintsUsedRef.current = 0;
     setUsedSolution(false);
-    setFinalScore(1000);
+    setFinalScore(null);
     setShowSolveConfirm(false);
     setTimeout(() => {
       inputTileRefs.current[0]?.focus();
@@ -537,16 +596,22 @@ function WordLadderGame() {
     });
   }, []);
 
-  // ── Save best score to localStorage ───────────────────────────────────────
-  const saveBestScore = useCallback((score: number, steps: number, time: number) => {
-    setBestScore(score);
-    setBestSteps(steps);
-    setBestTime(time);
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.setItem("word_ladder_best_score", JSON.stringify({ score, steps, time }));
-      } catch {}
-    }
+  // ── Save best score to localStorage per word length ───────────────────────
+  const saveBestScore = useCallback((score: number, steps: number, time: number, len: WordLength = wordLengthRef.current) => {
+    setBestScoresByLength((prev) => {
+      const existing = prev[len];
+      if (existing && existing.score >= score) return prev;
+      const updated = { ...prev, [len]: { score, steps, time } };
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(`word_ladder_best_score_${len}`, JSON.stringify({ score, steps, time }));
+          if (len === 4) {
+            localStorage.setItem("word_ladder_best_score", JSON.stringify({ score, steps, time }));
+          }
+        } catch {}
+      }
+      return updated;
+    });
   }, []);
 
   // ── Unified Puzzle Generator Controller ────────────────────────────────────
@@ -984,7 +1049,8 @@ function WordLadderGame() {
       updateStats(true, isOptimal);
 
       // Compute final score
-      const score = computeScore(movesUsed, estimatedSteps, elapsedSeconds, hintsUsed, usedSolution);
+      const effectiveHints = Math.max(hintsUsed, hintsUsedRef.current);
+      const score = computeScore(movesUsed, estimatedSteps, elapsedSeconds, effectiveHints, usedSolution);
       setFinalScore(score);
 
       // Update leaderboard best if new personal best
@@ -1064,7 +1130,10 @@ function WordLadderGame() {
 
   // ── Auto-Step (Smart Pathfinding with Fallback) ───────────────────────────
   const handleAutoStep = () => {
+    if (isWon || isGameOver) return;
     const currentWord = path[path.length - 1];
+    if (!currentWord || currentWord.toUpperCase() === targetWord.toUpperCase()) return;
+
     let nextCandidate: string | null = null;
 
     // 1. Try BFS optimal path first
@@ -1080,6 +1149,11 @@ function WordLadderGame() {
     }
 
     if (nextCandidate) {
+      // Start timer immediately and apply -200 pts penalty
+      setTimerActive(true);
+      setHintsUsed((prev) => prev + 1);
+      hintsUsedRef.current += 1;
+
       const letters = nextCandidate.split("");
       setCurrentInput(letters);
       setFocusedIndex(wordLength - 1);
@@ -1104,6 +1178,7 @@ function WordLadderGame() {
     const hint = await apiGetHint(currentWord, targetWord);
     setHintData(hint);
     setHintsUsed((prev) => prev + 1);
+    hintsUsedRef.current += 1;
     setIsHintOpen(true);
   };
 
@@ -1118,23 +1193,41 @@ function WordLadderGame() {
 
   // ── 1. Word Length Controller ──────────────────────────────────────────────
   const handleWordLengthChange = (newLen: WordLength) => {
-    const matchIdx = CURATED_LEVELS.findIndex((l) => l.wordLength === newLen);
+    wordLengthRef.current = newLen;
+    setWordLength(newLen);
+    const matchIdx = CURATED_LEVELS.findIndex(
+      (l) => l.wordLength === newLen && l.difficulty === difficulty
+    );
     if (matchIdx !== -1) {
       loadLevel(matchIdx);
+    } else {
+      const lenIdx = CURATED_LEVELS.findIndex((l) => l.wordLength === newLen);
+      if (lenIdx !== -1) {
+        loadLevel(lenIdx);
+      } else {
+        generateNewPuzzle(newLen, difficulty);
+      }
     }
   };
 
   // ── 2. Difficulty Controller ───────────────────────────────────────────────
   const handleDifficultyChange = (newDiff: "easy" | "medium" | "hard") => {
+    setDifficulty(newDiff);
+    // Find curated level with this EXACT word length and new difficulty
     const matchIdx = CURATED_LEVELS.findIndex(
-      (l) => l.difficulty === newDiff && l.wordLength === wordLength
+      (l) => l.difficulty === newDiff && l.wordLength === wordLengthRef.current
     );
     if (matchIdx !== -1) {
       loadLevel(matchIdx);
     } else {
-      const fallbackIdx = CURATED_LEVELS.findIndex((l) => l.difficulty === newDiff);
-      if (fallbackIdx !== -1) loadLevel(fallbackIdx);
+      // NEVER change word length on difficulty toggle! Generate puzzle for current length!
+      generateNewPuzzle(wordLengthRef.current, newDiff);
     }
+  };
+
+  // ── 3. New Puzzle Controller ───────────────────────────────────────────────
+  const handleNewPuzzle = () => {
+    generateNewPuzzle(wordLengthRef.current, difficulty);
   };
 
   // ── Solution (with confirmation gate) ─────────────────────────────────────
@@ -1884,7 +1977,8 @@ function WordLadderGame() {
                   id="btn-auto-step"
                   onClick={handleAutoStep}
                   type="button"
-                  className="bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-xs text-slate-200 hover:border-amber-400/50 hover:text-amber-300 transition-all cursor-pointer whitespace-nowrap font-medium flex items-center gap-1.5 shadow-sm"
+                  disabled={isWon || isGameOver || path[path.length - 1]?.toUpperCase() === targetWord.toUpperCase()}
+                  className="bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-xs text-slate-200 hover:border-amber-400/50 hover:text-amber-300 transition-all cursor-pointer whitespace-nowrap font-medium flex items-center gap-1.5 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
                   title="Fill input with a valid neighboring word (−200 pts if submitted)"
                 >
                   <Shuffle className="w-3.5 h-3.5 text-amber-400" />
@@ -1960,7 +2054,7 @@ function WordLadderGame() {
                 <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center justify-between">
                   <span>DIFFICULTY</span>
                   <button
-                    onClick={() => loadLevel((currentLevelIndex + 1) % CURATED_LEVELS.length)}
+                    onClick={handleNewPuzzle}
                     className="text-amber-400 hover:underline font-bold text-[10px] cursor-pointer flex items-center gap-1"
                   >
                     <span>New Puzzle</span>

@@ -1300,28 +1300,9 @@ function WordLadderGame() {
             </div>
           </div>
 
-          {/* Right icon buttons */}
-          <div className="flex items-center gap-2.5">
-            <button
-              id="btn-sound-toggle"
-              onClick={() => { const next = !soundEnabled; setSoundEnabled(next); sounds.enabled = next; }}
-              className="bg-[#0F1526]/55 backdrop-blur-md border border-white/10 rounded-xl p-2.5 text-slate-200 hover:border-amber-400/50 hover:text-amber-400 transition-colors cursor-pointer shadow-sm"
-              title={soundEnabled ? "Mute Sound" : "Enable Sound"}
-              aria-label="Toggle Sound"
-            >
-              {soundEnabled ? <Volume2 className="w-4 h-4 text-amber-400" /> : <VolumeX className="w-4 h-4 text-slate-400" />}
-            </button>
-
-            <button
-              id="btn-stats-open"
-              onClick={() => setIsStatsOpen(true)}
-              className="bg-[#0F1526]/55 backdrop-blur-md border border-white/10 rounded-xl p-2.5 text-slate-200 hover:border-amber-400/50 hover:text-amber-400 transition-colors cursor-pointer shadow-sm"
-              title="Statistics"
-              aria-label="Statistics"
-            >
-              <BarChart3 className="w-4 h-4" />
-            </button>
-
+          {/* Right icon buttons: [Play Friends] -> [Streak] -> [Sound] -> [Stats] -> [Help] */}
+          <div className="flex flex-row items-center gap-3">
+            {/* 1. Play Friends Button */}
             <button
               id="btn-join-code-nav"
               onClick={() => handleOpenRaceModal("host")}
@@ -1333,121 +1314,45 @@ function WordLadderGame() {
               <span className="hidden sm:inline">Play Friends</span>
             </button>
 
-            {userProfile ? (
-              <div className="relative z-40" ref={profileMenuRef}>
-                <button
-                  id="btn-user-profile"
-                  onClick={() => setIsProfileMenuOpen((prev) => !prev)}
-                  className="bg-[#0F1526]/80 backdrop-blur-md border border-amber-400/50 hover:border-amber-400 rounded-xl px-2.5 py-1.5 text-white transition-all cursor-pointer shadow-sm flex items-center gap-1.5 text-xs font-bold"
-                  title="Player Profile Menu"
-                  aria-expanded={isProfileMenuOpen}
-                  aria-haspopup="true"
-                >
-                  <span className="text-sm leading-none">{userProfile.avatar}</span>
-                  <span className="max-w-[100px] truncate leading-none text-amber-300 font-mono">
-                    {userProfile.nickname}
-                  </span>
-                </button>
+            {/* 2. Win Streak Badge */}
+            <div
+              id="header-win-streak"
+              className="bg-[#0F1526]/55 backdrop-blur-md border border-amber-400/30 rounded-xl px-2.5 py-2 text-amber-300 shadow-sm flex items-center gap-1.5 text-xs font-bold font-mono"
+              title={`Current Win Streak: ${stats.currentStreak}`}
+              aria-label="Win Streak"
+            >
+              <span className="text-sm leading-none">🔥</span>
+              <span>{stats.currentStreak}</span>
+            </div>
 
-                {/* Floating Profile Dropdown Menu */}
-                {isProfileMenuOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-[#0B101E]/95 backdrop-blur-2xl border border-amber-400/40 shadow-[0_12px_40px_rgba(0,0,0,0.8),0_0_20px_rgba(245,158,11,0.2)] p-2.5 text-slate-100 z-50 animate-pop">
-                    {/* Header: Avatar, Nickname, Badge */}
-                    <div className="flex items-center gap-3 p-2 rounded-xl bg-white/5 border border-white/10 mb-2">
-                      <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-xl shadow-inner shrink-0">
-                        {userProfile.avatar}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-bold text-amber-300 truncate font-mono">
-                          {userProfile.nickname}
-                        </div>
-                        <div className="text-[10px] text-slate-400 truncate flex items-center gap-1">
-                          {userProfile.email ? (
-                            <span>{userProfile.email}</span>
-                          ) : (
-                            <span className="px-1.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-[9px] font-bold">
-                              Guest Player
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+            {/* 3. Audio/Sound Toggle Button */}
+            <button
+              id="btn-sound-toggle"
+              onClick={() => { const next = !soundEnabled; setSoundEnabled(next); sounds.enabled = next; }}
+              className="bg-[#0F1526]/55 backdrop-blur-md border border-white/10 rounded-xl p-2.5 text-slate-200 hover:border-amber-400/50 hover:text-amber-400 transition-colors cursor-pointer shadow-sm"
+              title={soundEnabled ? "Mute Sound" : "Enable Sound"}
+              aria-label="Toggle Sound"
+            >
+              {soundEnabled ? <Volume2 className="w-4 h-4 text-amber-400" /> : <VolumeX className="w-4 h-4 text-slate-400" />}
+            </button>
 
-                    {/* Menu Actions */}
-                    <div className="space-y-1">
-                      <button
-                        onClick={() => {
-                          setIsProfileMenuOpen(false);
-                          setIsAuthOpen(true);
-                        }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:text-white hover:bg-amber-500/15 hover:border hover:border-amber-400/30 transition-all text-left cursor-pointer"
-                      >
-                        <User className="w-4 h-4 text-amber-400 shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div>Edit Profile</div>
-                          <div className="text-[10px] text-slate-400 font-normal">Change name & avatar</div>
-                        </div>
-                      </button>
+            {/* 4. Statistics & Leaderboard Button */}
+            <button
+              id="btn-stats-open"
+              onClick={() => setIsStatsOpen(true)}
+              className="bg-[#0F1526]/55 backdrop-blur-md border border-white/10 rounded-xl p-2.5 text-slate-200 hover:border-amber-400/50 hover:text-amber-400 transition-colors cursor-pointer shadow-sm"
+              title="Statistics & Leaderboard"
+              aria-label="Statistics"
+            >
+              <BarChart3 className="w-4 h-4" />
+            </button>
 
-                      <button
-                        onClick={() => {
-                          setIsProfileMenuOpen(false);
-                          setIsStatsOpen(true);
-                        }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:text-white hover:bg-sky-500/15 hover:border hover:border-sky-400/30 transition-all text-left cursor-pointer"
-                      >
-                        <BarChart3 className="w-4 h-4 text-sky-400 shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div>View Statistics</div>
-                          <div className="text-[10px] text-slate-400 font-normal">Win rate & best streaks</div>
-                        </div>
-                      </button>
-
-                      <div className="my-1 border-t border-white/10" />
-
-                      <button
-                        onClick={async () => {
-                          setIsProfileMenuOpen(false);
-                          if (isSupabaseConfigured && supabase) {
-                            try {
-                              await supabase.auth.signOut();
-                            } catch {}
-                          }
-                          try {
-                            localStorage.removeItem("wordladder_user");
-                          } catch {}
-                          setUserProfile(null);
-                        }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-300 hover:text-rose-200 hover:bg-rose-500/15 hover:border hover:border-rose-400/30 transition-all text-left cursor-pointer"
-                      >
-                        <LogOut className="w-4 h-4 text-rose-400 shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div>Sign Out</div>
-                          <div className="text-[10px] text-rose-300/60 font-normal">Clear profile & sign out</div>
-                        </div>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <button
-                id="btn-auth-open"
-                onClick={() => setIsAuthOpen(true)}
-                className="bg-amber-500/15 border border-amber-400/40 rounded-xl px-2.5 py-1.5 text-amber-300 hover:border-amber-400/70 hover:text-white transition-all cursor-pointer shadow-sm flex items-center gap-1.5 text-xs font-bold"
-                title="Sign in to save progress"
-                aria-label="Sign in"
-              >
-                <span className="text-sm leading-none">👤</span>
-                <span className="hidden sm:inline">Sign In</span>
-              </button>
-            )}
-
+            {/* 5. Help Modal Button */}
             <button
               id="btn-rules-open"
               onClick={() => setIsRulesOpen(true)}
               className="bg-[#0F1526]/55 backdrop-blur-md border border-white/10 rounded-xl p-2.5 text-slate-200 hover:border-amber-400/50 hover:text-amber-400 transition-colors cursor-pointer shadow-sm"
-              title="Rules"
+              title="Rules & How to Play"
               aria-label="Rules"
             >
               <HelpCircle className="w-4 h-4" />
@@ -1465,159 +1370,59 @@ function WordLadderGame() {
         {/* ═══ COLUMN 1: LEFT SIDEBAR ══════════════════════════════════════ */}
         <aside className="col-span-12 lg:col-span-3">
           <div className="bg-[#0B101E]/45 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.45)] h-[460px] lg:h-[460px] flex flex-col justify-between p-4 overflow-hidden">
-
-            {/* Nav Cards */}
-            <div className="space-y-2 shrink-0">
-              <button
-                id="nav-play"
-                onClick={() => loadLevel(currentLevelIndex)}
-                className="w-full text-left rounded-xl p-3 flex items-center justify-between transition-all cursor-pointer bg-gradient-to-r from-amber-500/20 to-amber-500/5 border border-amber-400/60 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.12)]"
-                title="Solo Play (Current Level)"
-              >
-                <div className="flex items-center gap-3">
-                  <Gamepad2 className="w-4 h-4 text-amber-400" />
-                  <div>
-                    <div className="text-xs font-bold text-white leading-tight">Solo Play</div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">Solve endless ladders</div>
-                  </div>
+            {/* MISSION STATUS CARD */}
+            <div className="flex-1 flex flex-col justify-between">
+              {/* Header */}
+              <div className="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]" />
+                  <span className="text-xs uppercase font-bold tracking-wider text-slate-200">
+                    MISSION STATUS
+                  </span>
                 </div>
-                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shadow-[0_0_6px_#f59e0b]" />
-              </button>
-
-              <button
-                id="nav-race"
-                onClick={() => handleOpenRaceModal("host")}
-                className="w-full text-left rounded-xl p-3 flex items-center justify-between transition-all cursor-pointer hover:bg-white/5 text-slate-200 border border-transparent hover:border-sky-400/40"
-                title="Host or join a real-time race with friends"
-              >
-                <div className="flex items-center gap-3">
-                  <Swords className="w-4 h-4 text-sky-400" />
-                  <div>
-                    <div className="text-xs font-bold text-white leading-tight flex items-center gap-1.5">
-                      <span>Race Friends</span>
-                      <span className="text-[9px] uppercase px-1.5 py-0.2 rounded bg-sky-500/20 text-sky-300 font-mono font-bold">
-                        LIVE
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">Room codes &amp; 1v1 race</div>
-                  </div>
-                </div>
-              </button>
-            </div>
-
-            {/* Middle Section: Dynamic Step History or Mission Status */}
-            <div className="flex-1 my-3 bg-[#070A14]/60 border border-white/10 rounded-xl p-3 flex flex-col justify-between overflow-hidden shadow-inner backdrop-blur-md">
-                {path.length > 1 ? (
-                  <div className="flex flex-col h-full justify-between">
-                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10 shrink-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse shadow-[0_0_6px_#f59e0b]" />
-                        <span className="text-[10px] uppercase font-bold tracking-wider text-slate-300">
-                          LIVE STEP HISTORY
-                        </span>
-                      </div>
-                      <span className="text-[10px] font-mono font-bold text-amber-400 bg-amber-500/10 border border-amber-400/30 px-1.5 py-0.5 rounded">
-                        {path.length - 1} steps
-                      </span>
-                    </div>
-
-                    <div className="space-y-1.5 overflow-y-auto max-h-[140px] pr-1 scrollbar-thin">
-                      {path.map((word, idx) => {
-                        const isStart = idx === 0;
-                        const isCurrent = idx === path.length - 1;
-                        return (
-                          <div
-                            key={idx}
-                            className={`flex items-center justify-between px-2.5 py-1 rounded-lg font-mono text-xs transition-all ${
-                              isCurrent
-                                ? "bg-amber-500/20 border border-amber-400/60 text-amber-300 font-bold shadow-[0_0_8px_rgba(245,158,11,0.2)]"
-                                : isStart
-                                ? "bg-sky-500/15 border border-sky-400/30 text-sky-300"
-                                : "bg-white/5 border border-white/10 text-slate-300"
-                            }`}
-                          >
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] text-slate-400 font-sans">#{idx}</span>
-                              <span className="tracking-widest font-bold">{word}</span>
-                            </div>
-                            {isCurrent ? (
-                              <span className="text-[9px] font-sans font-bold uppercase text-amber-400 tracking-wider">
-                                Now
-                              </span>
-                            ) : isStart ? (
-                              <span className="text-[9px] font-sans text-sky-400 uppercase tracking-wider">
-                                Start
-                              </span>
-                            ) : null}
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] shrink-0 mt-1">
-                      <span className="text-slate-400 flex items-center gap-1">
-                        <Target className="w-3 h-3 text-amber-400" />
-                        Goal:
-                      </span>
-                      <span className="font-mono font-bold text-amber-400 tracking-wider">
-                        {targetWord}
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-col h-full justify-between">
-                    <div className="flex items-center justify-between pb-2 border-b border-white/10 shrink-0">
-                      <div className="flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                        <span className="text-[10px] uppercase font-bold tracking-wider text-slate-300">
-                          MISSION STATUS
-                        </span>
-                      </div>
-                      <span className="text-[10px] font-mono font-bold text-sky-400 bg-sky-500/10 border border-sky-400/30 px-1.5 py-0.5 rounded">
-                        READY
-                      </span>
-                    </div>
-
-                    <div className="space-y-1.5 py-1">
-                      <div className="flex items-center justify-between text-xs bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5">
-                        <span className="text-slate-400 text-[11px]">Optimal Target</span>
-                        <span className="font-mono font-bold text-amber-400">~{estimatedSteps} steps</span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5">
-                        <span className="text-slate-400 text-[11px]">Win Streak</span>
-                        <span className="font-mono font-bold text-white flex items-center gap-1">
-                          {stats.currentStreak} <span className="text-amber-400">🔥</span>
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5">
-                        <span className="text-slate-400 text-[11px]">Difficulty</span>
-                        <span className="font-mono font-bold text-sky-400 uppercase">{difficulty}</span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5">
-                        <span className="text-slate-400 text-[11px]">Best Score</span>
-                        <span className="font-mono font-bold text-amber-400">
-                          {bestScore !== null ? `${bestScore} pts` : "---"}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] shrink-0">
-                      <span className="text-slate-400 flex items-center gap-1">
-                        <Target className="w-3 h-3 text-amber-400" />
-                        Target:
-                      </span>
-                      <span className="font-mono font-bold text-amber-400 tracking-wider">
-                        {targetWord}
-                      </span>
-                    </div>
-                  </div>
-                )}
+                <span className="text-[10px] font-mono font-bold text-sky-400 bg-sky-500/10 border border-sky-400/30 px-2 py-0.5 rounded-full uppercase tracking-wider">
+                  {timerActive ? "ACTIVE" : "READY"}
+                </span>
               </div>
 
-            {/* Footer Quote */}
-            <div className="border-t border-white/10 pt-3 px-2 flex items-center gap-2 shrink-0">
-              <span className="text-amber-400 text-base font-serif font-black leading-none">"</span>
-              <p className="text-xs text-slate-400 italic">Change one letter. Find the ladder.</p>
+              {/* Status Metrics List */}
+              <div className="space-y-2.5 py-3 flex-1 flex flex-col justify-center">
+                <div className="flex items-center justify-between text-xs bg-white/5 border border-white/10 rounded-xl px-3 py-2">
+                  <span className="text-slate-400 text-[11px] font-medium">Optimal Target</span>
+                  <span className="font-mono font-bold text-amber-400">~{estimatedSteps} steps</span>
+                </div>
+                <div className="flex items-center justify-between text-xs bg-white/5 border border-white/10 rounded-xl px-3 py-2">
+                  <span className="text-slate-400 text-[11px] font-medium">Win Streak</span>
+                  <span className="font-mono font-bold text-white flex items-center gap-1">
+                    {stats.currentStreak} <span className="text-amber-400">🔥</span>
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs bg-white/5 border border-white/10 rounded-xl px-3 py-2">
+                  <span className="text-slate-400 text-[11px] font-medium">Difficulty</span>
+                  <span className="font-mono font-bold text-sky-400 uppercase">{difficulty}</span>
+                </div>
+                <div className="flex items-center justify-between text-xs bg-white/5 border border-white/10 rounded-xl px-3 py-2">
+                  <span className="text-slate-400 text-[11px] font-medium">Best Score</span>
+                  <span className="font-mono font-bold text-amber-400">
+                    {bestScore !== null ? `${bestScore} pts` : "---"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs bg-white/5 border border-white/10 rounded-xl px-3 py-2">
+                  <span className="text-slate-400 text-[11px] font-medium flex items-center gap-1.5">
+                    <Target className="w-3.5 h-3.5 text-amber-400" />
+                    Target:
+                  </span>
+                  <span className="font-mono font-bold text-amber-400 tracking-wider">
+                    {targetWord}
+                  </span>
+                </div>
+              </div>
+
+              {/* Footer Quote */}
+              <div className="border-t border-white/10 pt-3 px-2 flex items-center gap-2 shrink-0">
+                <span className="text-amber-400 text-base font-serif font-black leading-none">"</span>
+                <p className="text-xs text-slate-400 italic">Change one letter. Find the ladder.</p>
+              </div>
             </div>
           </div>
         </aside>

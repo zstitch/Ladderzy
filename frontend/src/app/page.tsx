@@ -1386,7 +1386,7 @@ function WordLadderGame() {
               </div>
 
               {/* Status Metrics List */}
-              <div className="space-y-2.5 py-3 flex-1 flex flex-col justify-center">
+              <div className="space-y-2.5 py-3 flex-1 flex flex-col justify-start">
                 <div className="flex items-center justify-between text-xs bg-white/5 border border-white/10 rounded-xl px-3 py-2">
                   <span className="text-slate-400 text-[11px] font-medium">Optimal Target</span>
                   <span className="font-mono font-bold text-amber-400">~{estimatedSteps} steps</span>
